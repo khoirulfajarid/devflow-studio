@@ -122,7 +122,7 @@ Router.daftar('admin/klien', {
     var p = this.muat()[0][1];
     return Q('klien.list', p).then(function (d) {
       if (ctx.basi()) return;
-      ctx.el.innerHTML = kepalaAdmin('users', 'Klien', 'Manajemen Klien', '<button class="btn btn-line btn-sm" data-aksi="impor-csv">' + ic('upload') + ' Impor CSV</button><button class="btn btn-lime btn-sm" data-aksi="tambah-klien">' + ic('user-plus') + ' Tambah Klien Manual</button>') +
+      ctx.el.innerHTML = kepalaAdmin('users', 'Klien', 'Manajemen Klien', '<button class="btn btn-line btn-sm" data-aksi="link-daftar">' + ic('link') + ' Link Pendaftaran</button><button class="btn btn-line btn-sm" data-aksi="impor-csv">' + ic('upload') + ' Impor CSV</button><button class="btn btn-lime btn-sm" data-aksi="tambah-klien">' + ic('user-plus') + ' Tambah Klien Manual</button>') +
         '<div class="flex wr antara mb16"><div class="flex wr">' + [['', 'Semua'], ['PENDING', 'Menunggu'], ['AKTIF', 'Aktif'], ['NONAKTIF', 'Nonaktif'], ['ARSIP', 'Arsip']].map(function (s) { return '<button class="chip' + (h.status === s[0] ? ' on' : '') + '" data-filter-klien="' + s[0] + '">' + s[1] + (s[0] ? ' <b>' + (d.facet[s[0]] || 0) + '</b>' : '') + '</button>'; }).join('') + '</div>' +
         '<div class="in-ikon" style="min-width:240px">' + ic('search') + '<input class="in" type="search" placeholder="Cari nama, email, WA, bisnis…" value="' + esc(h.cari) + '" data-cari-klien></div></div>' +
         (h.status === 'PENDING' && d.rows.length ? '<div class="card flex antara wr mb16" style="background:#F4F9EC"><span>' + ic('info', 'hijau') + ' ' + d.total + ' akun menunggu persetujuan. Periksa data lalu setujui.</span><button class="btn btn-lime btn-sm" data-setuju-semua="' + esc(d.rows.map(function (r) { return r.id; }).join(',')) + '">' + ic('check') + ' Setujui semua di halaman ini</button></div>' : '') +
@@ -207,6 +207,23 @@ function imporCsv() {
   $('[data-impor]', m.el).onclick = function (e) { UI.sibuk(e.currentTarget, T('klien.impor', { rows: rows }).then(function (r) { m.tutup(); UI.toast(r.diimpor + ' klien diimpor; undangan login dikirim.'); Router.muatUlang(); }).catch(UI.galat)); };
 }
 
+/* ================= v1.1: unggah gambar + panduan ukuran piksel (dipakai admin.js & admin2.js) ================= */
+var UKURAN = {
+  hero: { lebar: 1920, kualitas: 0.8, teks: '<b>Foto hero: 1920 × 1080 px (16:9)</b>, JPG/WEBP, idealnya ≤ 400 KB. Letakkan objek penting di tengah (±1200 × 700 px) — di HP sisi kiri-kanan terpotong. Slideshow: 2–5 foto berukuran sama.' },
+  logoApp: { lebar: 600, png: true, teks: '<b>Logo aplikasi: PNG transparan</b> persegi 512 × 512 px (ikon) atau horizontal 480 × 120 px (logo + tulisan). Tampil setinggi ±36 px — hindari tulisan kecil.' },
+  logoKlien: { lebar: 600, png: true, teks: '<b>Logo klien: PNG transparan ±300 × 120 px</b> (rasio 5:2), versi berwarna/gelap karena tampil di latar putih. Tinggi tampil mengikuti pengaturan "Tinggi logo".' },
+  logoProyek: { lebar: 400, png: true, teks: '<b>Logo proyek: persegi 256 × 256 px</b>, PNG transparan atau JPG. Tampil di kanban, detail proyek & portal klien.' },
+  porto: { lebar: 1600, teks: '<b>Gambar portofolio: 1200 × 800 px (3:2)</b>, JPG/WEBP ≤ 300 KB. Beberapa URL dipisah koma = slideshow di modal.' },
+  musik: { teks: '<b>Musik: MP3 128 kbps, 2–4 menit, ≤ 4 MB</b> (maks 8 MB). Potong agar akhir & awal menyambung mulus (loop). Hanya diunduh saat pengunjung memutarnya.' },
+  video: { teks: '<b>Video YouTube 16:9</b> (publik/unlisted). Sebagai latar ideal 30–90 detik tanpa teks penting. Di laptop diputar senyap sebagai latar; di HP tampil gambar sampul + tombol "Video Profil" (dengan suara).' }
+};
+function panduanUkuran(jenis) { return '<div class="panduan-ukuran">' + ic('info', 'sm') + '<span>' + UKURAN[jenis].teks + '</span></div>'; }
+function unggahGambar(file, jenis) {
+  var u = UKURAN[jenis] || {};
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return Promise.reject(new Error('Gambar harus JPG, PNG, atau WEBP.'));
+  return siapkanBerkas(file, 3 * 1024 * 1024, u).then(function (b) { return T('konten.gambar', { b64: b.b64, mime: b.mime, nama: b.nama, lebar: u.lebar || 1200 }); }).then(function (r) { return r.url; });
+}
+
 /* ================================ PROYEK (KANBAN) ================================ */
 Router.daftar('admin/proyek', {
   judul: 'Pipeline & Kanban', kerangka: 'kartu',
@@ -220,7 +237,7 @@ Router.daftar('admin/proyek', {
         '<div class="kanban">' + TAHAP_GRUP.map(function (g) {
           var isi = f.filter(function (p) { return g[1].indexOf(p.tahap) > -1; });
           return '<div class="kolom-kb"><div class="kp"><span style="width:9px;height:9px;border-radius:50%;background:' + g[2] + '"></span>' + g[0] + '<span class="badge b-abu" style="margin-left:auto">' + isi.length + ' proyek</span></div>' +
-            (isi.length ? isi.map(function (p) { return '<article class="kartu-kb" data-proyek-buka="' + esc(p.id) + '"><div class="flex wr"><span class="badge b-gelap">' + esc(p.bisnis || p.klien) + '</span>' + (p.statusWa === 'TERVERIFIKASI' ? '<span class="hijau" style="font-size:11px">' + ic('circle-check', 'sm') + ' WA valid</span>' : '') + '</div><h4>' + esc(p.nama) + '</h4>' +
+            (isi.length ? isi.map(function (p) { return '<article class="kartu-kb" data-proyek-buka="' + esc(p.id) + '"><div class="flex wr">' + logoProyek(p.logo, 'kecil') + '<span class="badge b-gelap">' + esc(p.bisnis || p.klien) + '</span>' + (p.statusWa === 'TERVERIFIKASI' ? '<span class="hijau" style="font-size:11px">' + ic('circle-check', 'sm') + ' WA valid</span>' : '') + '</div><h4>' + esc(p.nama) + '</h4>' +
               '<div class="flex antara" style="font-size:12.5px"><span class="muted">' + esc(p.tahap) + '</span><b>' + p.persen + '%</b></div>' + persen(p.persen) + '<div class="flex antara" style="font-size:12.5px"><span class="muted">' + ic('calendar', 'sm') + ' ' + (p.target ? tgl(p.target) : 'tanpa target') + '</span>' + (p.tagihanTerbuka ? '<span class="badge b-lime">' + p.tagihanTerbuka + ' tagihan</span>' : '<span class="avatar" style="width:26px;height:26px;font-size:11px">' + esc(inisial(p.klien)) + '</span>') + '</div></article>'; }).join('') : '<p class="muted" style="font-size:12.5px;padding:6px">Kosong</p>') + '</div>';
         }).join('') + '</div>';
     });
@@ -239,8 +256,13 @@ function formProyek(p) {
       { k: 'nilai_kontrak', label: 'Nilai kontrak (Rp)', tipe: 'uang' }, { k: 'tgl_mulai', label: 'Tanggal mulai', tipe: 'tanggal' }, { k: 'tgl_target', label: 'Target rilis', tipe: 'tanggal' },
       { k: 'metode_instalasi', label: 'Metode instalasi', tipe: 'pilih', opsi: [['MANDIRI', 'Jalur A — Mandiri oleh klien'], ['DIBANTU', 'Jalur B — Dibantu tim']] }, { k: 'tgl_maintenance_berikutnya', label: 'Jadwal maintenance berikutnya', tipe: 'tanggal' },
       { k: 'deskripsi', label: 'Deskripsi / ruang lingkup', tipe: 'area', lebar: 'penuh' }], { id_klien: p.idKlien || p.id_klien, nama_proyek: p.nama, paket: p.paket, nilai_kontrak: p.nilai, tgl_mulai: p.mulai || hariIni(), tgl_target: p.target, metode_instalasi: p.metode, tgl_maintenance_berikutnya: p.maintBerikut, deskripsi: p.deskripsi }) +
-      '<div class="mt16">' + UI.bidang({ k: 'kunci_final', label: 'Kunci unduhan rilis final sampai invoice PELUNASAN berstatus PAID', tipe: 'cek' }, p.kunciFinal !== false) + '</div></form>' + (p.id ? '' : '<div class="info-hijau mt16">' + ic('folder') + '<span>Folder Drive <code class="mono">Proyek/[Klien]/[Proyek]/{Invoice, Bukti_Transfer, Rilis}</code> dibuat otomatis.</span></div>'),
+      '<div class="mt16">' + UI.bidang({ k: 'kunci_final', label: 'Kunci unduhan rilis final sampai invoice PELUNASAN berstatus PAID', tipe: 'cek' }, p.kunciFinal !== false) + '</div>' +
+      '<div class="field mt16"><label>Logo proyek (opsional)</label><input type="hidden" name="logo" value="' + esc(urlAman(p.logo)) + '"><div class="flex wr" data-logo-proyek>' + (urlAman(p.logo) ? logoProyek(p.logo, 'besar') : '<span class="ikon-bulat">' + ic('image') + '</span>') +
+      '<label class="btn btn-line btn-sm">' + ic('upload') + ' Unggah logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-unggah-logo-proyek></label><button type="button" class="btn btn-teks btn-sm" data-hapus-logo-proyek' + (urlAman(p.logo) ? '' : ' hidden') + '>Hapus logo</button></div>' + panduanUkuran('logoProyek') + '</div></form>' + (p.id ? '' : '<div class="info-hijau mt16">' + ic('folder') + '<span>Folder Drive <code class="mono">Proyek/[Klien]/[Proyek]/{Invoice, Bukti_Transfer, Rilis}</code> dibuat otomatis.</span></div>'),
       kaki: '<button class="btn btn-line btn-sm" data-tutup>Batal</button><button class="btn btn-lime btn-sm" data-simpan>' + ic('check') + ' Simpan Proyek</button>' });
+    var kotakLogo = $('[data-logo-proyek]', m.el), inLogo = $('[name=logo]', m.el), tampilLogo = function (u) { inLogo.value = u; kotakLogo.firstChild.outerHTML = u ? logoProyek(u, 'besar') : '<span class="ikon-bulat">' + ic('image') + '</span>'; $('[data-hapus-logo-proyek]', m.el).hidden = !u; };
+    $('[data-unggah-logo-proyek]', m.el).onchange = function (ev) { var f = ev.target.files[0]; if (!f) return; UI.toast('Mengunggah logo…', 'warn'); unggahGambar(f, 'logoProyek').then(function (u) { tampilLogo(u); UI.toast('Logo siap — klik Simpan Proyek.'); }).catch(UI.galat); };
+    $('[data-hapus-logo-proyek]', m.el).onclick = function () { tampilLogo(''); };
     $('[data-simpan]', m.el).onclick = function (e) { var d2 = UI.bacaForm($('form', m.el)); if (p.id) d2.id = p.id; UI.sibuk(e.currentTarget, T('proyek.simpan', d2).then(function (r) { m.tutup(); UI.toast(p.id ? 'Proyek diperbarui.' : 'Proyek dibuat beserta folder Drive.'); Router.muatUlang(); if (!p.id) bukaProyek(r.id); }).catch(UI.galat)); };
   }).catch(UI.galat);
 }
@@ -250,7 +272,7 @@ function bukaProyek(id, tab) {
     return Q('proyek.detail', { id: id }, { paksa: true }).then(function (d) {
       var p = d.proyek, tabs = [['ringkas', 'Tahap', 'gauge'], ['revisi', 'Revisi & Tiket', 'pencil'], ['invoice', 'Invoice', 'receipt'], ['rilis', 'Rilis', 'file-archive'], ['instalasi', 'Instalasi', 'book-open']];
       $('.modal-k h3', m.el).textContent = p.nama;
-      var isi = '<div class="flex wr"><span class="badge b-gelap">' + esc(p.bisnis || p.klien) + '</span><span class="muted mono" style="font-size:12px">' + esc(p.id) + '</span><button class="btn btn-teks btn-sm" style="margin-left:auto" data-ubah-proyek>' + ic('pencil') + ' Ubah</button></div>' +
+      var isi = '<div class="flex wr">' + logoProyek(p.logo) + '<span class="badge b-gelap">' + esc(p.bisnis || p.klien) + '</span><span class="muted mono" style="font-size:12px">' + esc(p.id) + '</span><button class="btn btn-teks btn-sm" style="margin-left:auto" data-ubah-proyek>' + ic('pencil') + ' Ubah</button></div>' +
         '<div class="flex antara mt8"><b>' + esc(p.tahap) + '</b><b>' + p.persen + '%</b></div><div class="bar-progres mt8"><i style="width:' + p.persen + '%"></i></div>' +
         '<div class="tabs mt16">' + tabs.map(function (t) { return '<button data-tab-proyek="' + t[0] + '" class="' + (aktif === t[0] ? 'on' : '') + '">' + ic(t[2], 'sm') + ' ' + t[1] + '</button>'; }).join('') + '</div><div class="mt16">';
       if (aktif === 'ringkas') isi += '<form class="stack" data-form-tahap>' + UI.bidang({ k: 'tahap', label: 'Pindahkan ke tahap', tipe: 'pilih', opsi: d.tahapDaftar }, p.tahap) + UI.bidang({ k: 'persen', label: 'Persen progres (kosongkan = otomatis)', tipe: 'angka' }, '') +
@@ -438,7 +460,7 @@ document.addEventListener('click', function (e) {
 });
 
 /* ================================ MENU HP ================================ */
-Router.daftar('admin/menu', { judul: 'Menu', render: function (ctx) { ctx.el.innerHTML = kepalaAdmin('menu', 'Navigasi', 'Semua Menu') + '<div class="g2">' + MENU.admin.map(function (m) { return '<a class="card flex naik" href="#/admin/' + m[0] + '" style="color:inherit;text-decoration:none"><span class="ikon-bulat">' + ic(m[2]) + '</span><b>' + m[1] + '</b>' + ic('chevron-right', 'muted') + '</a>'; }).join('') + '</div><button class="btn btn-dark btn-blok mt24" data-aksi="keluar">' + ic('log-out') + ' Keluar</button>'; } });
+Router.daftar('admin/menu', { judul: 'Menu', render: function (ctx) { ctx.el.innerHTML = kepalaAdmin('menu', 'Navigasi', 'Semua Menu') + '<div class="g2">' + menuUntuk('admin').map(function (m) { return '<a class="card flex naik" href="#/admin/' + m[0] + '" style="color:inherit;text-decoration:none"><span class="ikon-bulat">' + ic(m[2]) + '</span><b>' + m[1] + '</b>' + ic('chevron-right', 'muted') + '</a>'; }).join('') + '</div><button class="btn btn-dark btn-blok mt24" data-aksi="keluar">' + ic('log-out') + ' Keluar</button>'; } });
 
 /* Pencarian global topbar: klien, proyek, invoice dari cache data */
 document.addEventListener('input', debounce(function (e) {
@@ -459,3 +481,20 @@ document.addEventListener('click', function (e) { var w = $('[data-hasil-global]
 /* prefetch saat idle */
 Data.prefetch([['lap.ringkasan', {}], ['proyek.list', {}], ['invoice.list', {}], ['klien.list', { status: '', cari: '', halaman: 1 }], ['rilis.list', {}], ['modul.list', {}],
   ['lead.list', {}], ['blast.list', {}], ['konten.list', { tabel: 'Layanan' }], ['set.list', {}]]);   // 1 batch (10 aksi) → semua menu utama siap seketika
+
+/* ================= v1.1: link formulir pendaftaran klien (bagikan ke calon klien) ================= */
+function urlPendaftaran() { var dasar = ((Sesi.boot || {}).appUrl || (location.origin + location.pathname)).replace(/[#?].*$/, '').replace(/\/+$/, ''); return dasar + '/#/pendaftaran'; }
+function bukaLinkDaftar() {
+  var u = urlPendaftaran(), studio = (Sesi.boot || {}).studio || 'kami';
+  var pesan = 'Halo! Untuk memulai proyek bersama ' + studio + ', silakan isi formulir pendaftaran singkat berikut (±1 menit):\n' + u + '\n\nSetelah disetujui, Anda bisa memantau progres, tagihan, dan rilis aplikasi di portal klien. Contoh portofolio kami juga ada di halaman tersebut.';
+  var m = UI.modal({ judul: 'Link Pendaftaran Klien', isi: '<p class="muted" style="font-size:14px">Bagikan tautan ini ke calon klien. Mereka mengisi nama, jabatan, WhatsApp & email; pendaftaran masuk ke <b>Manajemen Klien</b> dengan status <i>menunggu verifikasi</i>.</p>' +
+    '<div class="tautan-daftar mt16">' + ic('link', 'hijau') + '<span class="grow">' + esc(u) + '</span></div>' +
+    '<div class="flex wr mt16"><button class="btn btn-lime btn-sm" data-salin-teks="' + esc(u) + '">' + ic('copy') + ' Salin link</button><a class="btn btn-line btn-sm" href="https://wa.me/?text=' + encodeURIComponent(pesan) + '" target="_blank" rel="noopener">' + ic('message-circle') + ' Bagikan via WhatsApp</a><a class="btn btn-line btn-sm" href="#/pendaftaran" target="_blank" rel="noopener">' + ic('external-link') + ' Buka halaman</a></div>' +
+    '<div class="field mt24"><label>Contoh pesan (bisa disunting)</label><textarea class="in" rows="6" data-pesan-daftar>' + esc(pesan) + '</textarea></div><button class="btn btn-line btn-sm" data-salin-pesan-daftar>' + ic('copy') + ' Salin pesan</button>' +
+    ((Sesi.boot || {}).appUrl ? '' : '<div class="panduan-ukuran mt16">' + ic('info', 'sm') + '<span>Alamat aplikasi belum tercatat di server — link memakai alamat browser ini. Masuk sekali lewat alamat resmi (GitHub Pages) agar tercatat otomatis.</span></div>') });
+  m.el.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-salin-teks]'); if (b) salin(b.dataset.salinTeks);
+    if (e.target.closest('[data-salin-pesan-daftar]')) salin($('[data-pesan-daftar]', m.el).value);
+  });
+}
+document.addEventListener('click', function (e) { if (e.target.closest('[data-aksi="link-daftar"]')) bukaLinkDaftar(); });

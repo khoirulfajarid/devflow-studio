@@ -5,7 +5,7 @@
    Tanpa framework & tanpa CDN JS.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = CFG.VERSI || '1.0.0';
+var VERSI = '1.1.0';                                   // versi frontend (dipakai untuk ?v= modul). Tidak lagi dibaca dari config.js agar update cukup timpa berkas selain config.js
 
 /* ------------------------------ utilitas ------------------------------ */
 function $(s, r) { return (r || document).querySelector(s); }
@@ -35,22 +35,45 @@ function unduhB64(b64, nama, mime) {
 }
 function bacaB64(file) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(',')[1]); }; r.onerror = gagal; r.readAsDataURL(file); }); }
 /** Kompres gambar di browser (maks 1600 px, JPEG 0,82) sebelum diunggah. PDF dikembalikan apa adanya. */
-function siapkanBerkas(file, maks) {
-  maks = maks || 5 * 1024 * 1024;
+function siapkanBerkas(file, maks, opsi) {
+  maks = maks || 5 * 1024 * 1024; opsi = opsi || {};
+  var lebarMaks = opsi.lebar || 1600, pakaiPng = opsi.png && file.type === 'image/png';   // v1.1: logo tetap PNG (transparan), hero 1920 px
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return bacaB64(file).then(function (b) { return { b64: b, mime: file.type, nama: file.name, ukuran: file.size }; });
   return new Promise(function (ok) {
     var img = new Image(), url = URL.createObjectURL(file);
     img.onload = function () {
-      var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      var s = Math.min(1, lebarMaks / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      var d = c.toDataURL('image/jpeg', 0.82), b = d.split(',')[1];
-      ok({ b64: b, mime: 'image/jpeg', nama: file.name.replace(/\.\w+$/, '') + '.jpg', ukuran: Math.round(b.length * 0.75) });
+      var d = pakaiPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', opsi.kualitas || 0.82), b = d.split(',')[1];
+      ok({ b64: b, mime: pakaiPng ? 'image/png' : 'image/jpeg', nama: file.name.replace(/\.\w+$/, '') + (pakaiPng ? '.png' : '.jpg'), ukuran: Math.round(b.length * 0.75), w: c.width, h: c.height });
     };
     img.onerror = function () { bacaB64(file).then(function (b) { ok({ b64: b, mime: file.type, nama: file.name, ukuran: file.size }); }); };
     img.src = url;
   }).then(function (r) { if (r.ukuran > maks) throw new Error('Ukuran berkas melebihi ' + ukuranB(maks) + '.'); return r; });
 }
+/** v1.1 — Logo brand (gambar bila diatur admin, selain itu monogram "D") + favicon dinamis. */
+function urlAman(u) { u = String(u || '').trim(); return /^https:\/\/[^\s"'<>()]+$/.test(u) ? u : ''; }
+function infoBrand() {
+  var b = Sesi.boot || {}, l = (window.Landing && Landing.data().setelan) || {};
+  return { logo: urlAman(b.logo !== undefined ? b.logo : l.LOGO_APP), nama: b.studio || l.NAMA_STUDIO || 'DevFlow Studio', tampilNama: b.logoNama !== undefined ? b.logoNama : l.LOGO_APP_NAMA !== 'TIDAK' };
+}
+function logoHtml(hanyaTanda) {
+  var i = infoBrand(), tanda = i.logo ? '<img class="logo-img" src="' + esc(i.logo) + '" alt="' + esc(i.nama) + '" referrerpolicy="no-referrer">' : '<span class="logo-m">' + esc(String(i.nama).charAt(0).toUpperCase() || 'D') + '</span>';
+  aturFavicon(i.logo);
+  return hanyaTanda ? tanda : tanda + (i.logo && !i.tampilNama ? '<span class="sr">' + esc(i.nama) + '</span>' : ' <span class="logo-teks">' + esc(i.nama) + '</span>');
+}
+var _favicon = null;
+function aturFavicon(u) {
+  if (u === _favicon) return; _favicon = u;
+  var l = document.querySelector('link[rel="icon"]'); if (!l) return;
+  l.href = u || './img/icon-192.png'; l.type = u ? '' : 'image/png';
+}
+/** v1.1 — logo khusus proyek (bila diatur admin). */
+function logoProyek(u, kelas) { u = urlAman(u); return u ? '<img class="logo-proyek ' + (kelas || '') + '" src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : ''; }
+/** v1.1 — Menu admin sesuai peran: akun Tim tidak melihat Pengaturan & Pengguna. */
+var KHUSUS_SUPER_HAL = { pengaturan: 1, pengguna: 1 };
+function menuUntuk(jenis) { var tim = Sesi.me && Sesi.me.tim; return MENU[jenis].filter(function (m) { return !(jenis === 'admin' && tim && KHUSUS_SUPER_HAL[m[0]]); }); }
 function salin(teks) { if (navigator.clipboard) return navigator.clipboard.writeText(teks).then(function () { UI.toast('Disalin.'); }); }
 
 /* ------------------------------ bilah muat ------------------------------ */
@@ -185,6 +208,8 @@ var Data = {
   simpanSesi: debounce(function () { Data._simpan(); }, 800),
   pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid()) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; delete o[k].tulis; Data.c[k] = o[k]; }); } catch (e) { } }
 };
+/* v1.1: tandai halaman "kotor" saat pengguna mengubah isian form, agar penyegaran data di latar tidak menimpa ketikannya. */
+['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { var w = Shell.wadah(); if (Router.ctx && w && e.isTrusted !== false && e.target.closest && e.target.closest('form') && w.contains(e.target)) Router.ctx.kotor = true; }, true); });
 window.addEventListener('pagehide', function () { Data._simpan(); });
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') Data._simpan(); });
 function Q(a, p, o) { return Data.ambil(a, p || {}, o); }
@@ -384,6 +409,7 @@ var Router = {
     if (r.modul && !Sesi.token) { location.replace('#/masuk'); return; }
     if (r.modul === 'admin' && Sesi.me && Sesi.me.peran !== 'ADMIN') { location.replace('#/portal/beranda'); return; }
     if (r.modul === 'portal' && Sesi.me && Sesi.me.peran !== 'KLIEN') { location.replace('#/admin/ringkasan'); return; }
+    if (r.modul === 'admin' && Sesi.me && Sesi.me.tim && KHUSUS_SUPER_HAL[r.id.split('/')[1]]) { UI.toast('Menu ini khusus Super Admin.', 'warn'); location.replace('#/admin/ringkasan'); return; }
     if ((r.id === 'masuk' || r.id === 'daftar') && Sesi.token && !u.q.ml) { location.replace(Sesi.rumah()); return; }
     var siap = r.modul === 'admin' ? Promise.all([Modul.butuh('admin'), Modul.butuh('admin2')]) : r.modul ? Modul.butuh(r.modul) : Promise.resolve();
     siap.then(function () {
@@ -412,13 +438,14 @@ var Router = {
   segarkanDiam: debounce(function () {
     var a = document.activeElement, w = Shell.wadah();
     if (a && w && w.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { clearTimeout(Router._tundaT); Router._tundaT = setTimeout(function () { Router.segarkanDiam(); }, 1500); return; }   // jangan ganggu yang sedang mengetik
+    if (Router.ctx && Router.ctx.kotor) return;              // v1.1: form sudah diubah pengguna & belum disimpan → jangan ditimpa data latar
     Router.renderUlang(true);
   }, 120),
   muatUlang: function () { var w = Shell.wadah(); if (w && w.firstChild) w.firstChild.classList.add('memuat-ulang'); return Router.renderUlang(true, true); },
   renderUlang: function (diam, wajibSegar) {
     var self = this, def = this.kini, lama = this.ctx; if (!def || !lama) return Promise.resolve();
     var el = document.createElement('div'); el.className = diam ? '' : 'isi-hal';
-    var ctx = Object.assign({}, lama, { el: el, nanti: [], segar: true });
+    var ctx = Object.assign({}, lama, { el: el, nanti: [], segar: true, kotor: false });
     this.ctx = ctx;
     return Promise.resolve().then(function () { Data.wajibSegar = !!wajibSegar; try { return def.render(ctx); } finally { Data.wajibSegar = false; } }).then(function () { if (lama.seq !== self.seq) return; self.pasangIsi(Shell.wadah(), el, ctx, true); }, function (er) { if (diam) return; UI.galat(er); });
   },
@@ -444,7 +471,7 @@ var MENU = {
   portal: [['beranda', 'Beranda', 'house'], ['proyek', 'Proyek', 'square-kanban'], ['tagihan', 'Tagihan', 'receipt', 'tagihan'], ['rilis', 'Rilis & Unduhan', 'file-archive'], ['panduan', 'Panduan Instalasi', 'book-open'], ['profil', 'Profil', 'user']],
   admin: [['ringkasan', 'Ringkasan Agensi', 'layout-grid'], ['klien', 'Manajemen Klien', 'users', 'klien'], ['proyek', 'Pipeline & Kanban', 'square-kanban', 'revisi'], ['invoice', 'Tagihan & Invoice', 'receipt', 'invoice'],
     ['rilis', 'Release Vault (.zip)', 'file-archive'], ['instalasi', 'Panduan Instalasi', 'book-open'], ['lead', 'Lead & CRM', 'briefcase-business', 'lead'], ['blast', 'Blast & Notifikasi', 'megaphone'],
-    ['konten', 'Konten Landing', 'monitor'], ['laporan', 'Laporan & Keuangan', 'chart-column'], ['pengaturan', 'Pengaturan', 'settings']]
+    ['konten', 'Konten Landing', 'monitor'], ['laporan', 'Laporan & Keuangan', 'chart-column'], ['pengguna', 'Pengguna & Tim', 'user-cog'], ['pengaturan', 'Pengaturan', 'settings']]
 };
 var PENDEK = { klien: 'Klien', proyek: 'Proyek', invoice: 'Invoice', lead: 'CRM', rilis: 'Rilis', panduan: 'Panduan', ringkasan: 'Ringkasan' };
 var Shell = {
@@ -459,11 +486,11 @@ var Shell = {
     document.body.classList.remove('gelap');
     if (this.jenis === jenis && $('#isi-app')) return;
     this.jenis = jenis;
-    var me = Sesi.me || {}, menu = MENU[jenis], dasar = '#/' + jenis + '/';
-    app.innerHTML = '<div class="shell"><aside class="sidebar"><a class="logo" href="' + dasar + menu[0][0] + '"><span class="logo-m">D</span> DevFlow Studio</a><nav class="menu-sb">' +
+    var me = Sesi.me || {}, menu = menuUntuk(jenis), dasar = '#/' + jenis + '/';
+    app.innerHTML = '<div class="shell"><aside class="sidebar"><a class="logo" href="' + dasar + menu[0][0] + '">' + logoHtml() + '</a><nav class="menu-sb">' +
       menu.map(function (m) { return '<a href="' + dasar + m[0] + '" data-menu="' + jenis + '/' + m[0] + '">' + ic(m[2]) + '<span>' + m[1] + '</span>' + (m[3] ? '<span class="bdg" data-bdg="' + m[3] + '" hidden></span>' : '') + '</a>'; }).join('') +
-      '</nav><div class="sb-user">' + avatar(me.nama) + '<div class="grow"><b style="display:block;color:#fff">' + esc(me.nama || '') + '</b><span class="muted-d" style="font-size:12px;overflow-wrap:anywhere">' + esc(me.peran === 'ADMIN' ? 'Super Admin' : (me.bisnis || 'Klien')) + '</span></div><button class="kotak-ikon" data-aksi="keluar" title="Keluar" aria-label="Keluar">' + ic('log-out') + '</button></div></aside>' +
-      '<div class="grow" style="min-width:0"><header class="topbar"><div class="isi-tb"><a class="logo tb-logo" href="' + dasar + menu[0][0] + '"><span class="logo-m">D</span></a><span class="pil-sistem"><span class="badge" style="padding:0;background:none"><span class="titik"></span></span>' + (jenis === 'admin' ? 'Sistem aktif' : 'Portal klien') + '</span>' +
+      '</nav><div class="sb-user">' + avatar(me.nama) + '<div class="grow"><b style="display:block;color:#fff">' + esc(me.nama || '') + '</b><span class="muted-d" style="font-size:12px;overflow-wrap:anywhere">' + esc(me.peran === 'ADMIN' ? (me.tim ? 'Tim' : 'Super Admin') : (me.bisnis || 'Klien')) + '</span></div><button class="kotak-ikon" data-aksi="keluar" title="Keluar" aria-label="Keluar">' + ic('log-out') + '</button></div></aside>' +
+      '<div class="grow" style="min-width:0"><header class="topbar"><div class="isi-tb"><a class="logo tb-logo" href="' + dasar + menu[0][0] + '">' + logoHtml(true) + '</a><span class="pil-sistem"><span class="badge" style="padding:0;background:none"><span class="titik"></span></span>' + (jenis === 'admin' ? 'Sistem aktif' : 'Portal klien') + '</span>' +
       (jenis === 'admin' ? '<div class="cari-tb in-ikon">' + ic('search') + '<input class="in" type="search" placeholder="Cari klien, invoice, proyek…" data-cari-global></div>' : '<span class="grow"></span>') +
       '<span class="grow" style="flex:0 0 auto;margin-left:auto"></span><button class="btn btn-ghost btn-sm pasang-pwa" data-aksi="pasang-pwa">' + ic('smartphone') + ' <span>Pasang</span></button>' +
       (jenis === 'admin' ? '<a class="btn btn-ghost btn-sm" href="#/" title="Lihat web publik">' + ic('globe') + '<span class="sr">Web publik</span></a>' : '<a class="btn btn-ghost btn-sm" href="https://wa.me/' + esc(((Sesi.boot || {}).waKontak || '')) + '" target="_blank" rel="noopener">' + ic('message-circle') + '<span class="sr">WhatsApp</span></a>') +
@@ -472,6 +499,8 @@ var Shell = {
     this.badge(); PWA.segarkan();
   },
   wadah: function () { return $('#isi-app') || $('#isi'); },
+  /** v1.1 — perbarui logo & nama di sidebar/topbar tanpa membangun ulang shell. */
+  segarkanBrand: function () { $$('.sidebar .logo').forEach(function (a) { a.innerHTML = logoHtml(); }); $$('.tb-logo').forEach(function (a) { a.innerHTML = logoHtml(true); }); },
   tandai: function (id) { $$('[data-menu]').forEach(function (a) { a.classList.toggle('on', a.dataset.menu === id); }); },
   badge: function () {
     var b = (Sesi.boot && Sesi.boot.badge) || {};
@@ -505,6 +534,7 @@ function mulaiAplikasi() {
     API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
       var lama = Sesi.boot; Sesi.terapkanBoot(b);
       if (hashData(b.badge) !== hashData(lama.badge)) Shell.badge();
+      if (b.logo !== lama.logo || b.studio !== lama.studio || b.logoNama !== lama.logoNama) Shell.segarkanBrand();
     }).catch(function () { });
   } else if (Sesi.token) {
     Idle.mulai(); Sesi.muatBoot().then(function () { Shell.badge(); }).catch(function () { });

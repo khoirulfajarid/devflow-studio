@@ -32,7 +32,7 @@ var Landing = {
 };
 function navPublik(aktif) {
   var s = Landing.data().setelan;
-  return '<header class="nav"><div class="wrap"><a class="logo" href="#/"><span class="logo-m">D</span> ' + esc(s.NAMA_STUDIO || 'DevFlow Studio') + '</a>' +
+  return '<header class="nav"><div class="wrap"><a class="logo" href="#/">' + logoHtml() + '</a>' +
     '<nav class="nav-menu">' + [['beranda', 'Beranda'], ['layanan', 'Layanan'], ['portofolio', 'Portofolio'], ['tentang', 'Tentang'], ['kontak', 'Kontak']].map(function (m) { return '<a href="#/" data-gulir="' + m[0] + '" class="' + (aktif === m[0] ? 'on' : '') + '">' + m[1] + '</a>'; }).join('') + '</nav>' +
     '<div class="nav-kanan"><button class="kotak-ikon pasang-pwa" data-aksi="pasang-pwa" title="Pasang aplikasi" aria-label="Pasang aplikasi">' + ic('smartphone') + '</button>' +
     (Sesi.token ? '<a class="btn btn-lime btn-sm" href="' + Sesi.rumah() + '">' + ic('layout-grid') + ' Buka Portal</a>' : '<a class="btn btn-lime btn-sm" href="#/masuk">Masuk Portal</a>') +
@@ -41,10 +41,10 @@ function navPublik(aktif) {
 }
 function footPublik() {
   var s = Landing.data().setelan, th = new Date().getFullYear();
-  return '<footer class="foot" id="kontak"><div class="wrap"><div class="g4"><div><a class="logo" href="#/"><span class="logo-m">D</span> ' + esc(s.NAMA_STUDIO) + '</a><p class="mt16" style="font-size:13.5px">Solusi rekayasa aplikasi digital terpadu, transparansi alur kerja, dan pengiriman produk perangkat lunak berkecepatan tinggi.</p><span class="badge b-hijau mt16">enterprise ready</span></div>' +
+  return '<footer class="foot" id="kontak"><div class="wrap"><div class="g4"><div><a class="logo" href="#/">' + logoHtml() + '</a><p class="mt16" style="font-size:13.5px">Solusi rekayasa aplikasi digital terpadu, transparansi alur kerja, dan pengiriman produk perangkat lunak berkecepatan tinggi.</p><span class="badge b-hijau mt16">enterprise ready</span></div>' +
     '<div><h4>Perusahaan</h4><a href="#/" data-gulir="tentang">Tentang ' + esc(s.NAMA_STUDIO) + '</a><a href="#/" data-gulir="portofolio">Studi Kasus</a><a href="#/" data-gulir="proses">Metodologi</a></div>' +
     '<div><h4>Layanan</h4><a href="#/" data-gulir="layanan">Full-Stack Web App</a><a href="#/" data-gulir="layanan">Client Portal</a><a href="#/" data-gulir="layanan">Maintenance & SLA</a></div>' +
-    '<div><h4>Kontak & Portal</h4><a href="#/masuk">Masuk Portal Klien</a><a href="#/daftar">Daftar Akun Klien</a>' + (s.EMAIL_KONTAK ? '<a href="mailto:' + esc(s.EMAIL_KONTAK) + '">' + esc(s.EMAIL_KONTAK) + '</a>' : '') + '<a>' + esc(s.ALAMAT || '') + '</a></div></div>' +
+    '<div><h4>Kontak & Portal</h4><a href="#/masuk">Masuk Portal Klien</a><a href="#/pendaftaran">Daftar Jadi Klien</a>' + (s.EMAIL_KONTAK ? '<a href="mailto:' + esc(s.EMAIL_KONTAK) + '">' + esc(s.EMAIL_KONTAK) + '</a>' : '') + '<a>' + esc(s.ALAMAT || '') + '</a></div></div>' +
     '<div class="bawah"><span>© ' + th + ' ' + esc(s.NAMA_STUDIO) + '. Seluruh hak cipta dilindungi.</span><span><a href="#/" data-aksi="kebijakan">Kebijakan Privasi</a><a href="#/" data-aksi="kebijakan">Syarat Layanan</a></span></div></div></footer>';
 }
 function judulHero(t) { var i = String(t).indexOf(','); return i < 0 ? esc(t) : esc(t.slice(0, i + 1)) + '<br><em>' + esc(t.slice(i + 1).trim()) + '</em>'; }
@@ -53,17 +53,17 @@ function mockUi(n) { var h = [40, 65, 50, 80, 58, 92]; return '<div class="mock-
 Router.daftar('beranda', {
   judul: 'Agensi Aplikasi Web Transparan', shell: 'publik', kerangka: 'kartu',
   render: function (ctx) {
-    var d = Landing.data(), s = d.setelan, wa = String(s.WA_KONTAK || '').replace(/\D/g, '');
+    var d = Landing.data(), s = d.setelan, wa = String(s.WA_KONTAK || '').replace(/\D/g, ''), h = Hero.atur(s), vidProfil = ytId(s.HERO_VIDEO);
     ctx.el.innerHTML = navPublik('beranda') +
-      '<section class="hero" id="beranda"><div class="wrap"><div><span class="pil-atas"><span class="titik"></span>Sistem agensi generasi baru</span><h1>' + judulHero(s.TAGLINE) + '</h1><p class="lead">' + esc(s.HERO_DESKRIPSI) + '</p>' +
-      '<div class="cta-baris"><button class="btn btn-lime" data-gulir="kontak-form">Pesan Sekarang ' + ic('arrow-right') + '</button><button class="btn btn-ghost" data-gulir="portofolio">Lihat Portofolio ' + ic('eye') + '</button></div>' +
+      '<section class="hero' + (h.mode !== 'BAWAAN' ? ' hero-media' : '') + '" id="beranda">' + Hero.latar(h) + '<div class="wrap"><div><span class="pil-atas"><span class="titik"></span>Sistem agensi generasi baru</span><h1>' + judulHero(s.TAGLINE) + '</h1><p class="lead">' + esc(s.HERO_DESKRIPSI) + '</p>' +
+      '<div class="cta-baris"><button class="btn btn-lime" data-gulir="kontak-form">Pesan Sekarang ' + ic('arrow-right') + '</button><button class="btn btn-ghost" data-gulir="portofolio">Lihat Portofolio ' + ic('eye') + '</button>' + (vidProfil ? '<button class="btn btn-ghost" data-putar-profil="' + esc(vidProfil) + '">' + ic('play') + ' Video Profil</button>' : '') + '</div>' +
       '<div class="bukti"><div class="avatar-tumpuk">' + d.testimoni.slice(0, 4).map(function (t) { return '<span>' + esc(inisial(t.nama)) + '</span>'; }).join('') + '</div><div><div class="bintang">★★★★★</div><span class="muted-d" style="font-size:13px"><b style="color:#fff">' + esc(s.JUMLAH_KLIEN) + ' klien puas</b> & terverifikasi · rating ' + esc(s.RATING) + '/5</span></div></div></div>' +
       '<div class="ilustrasi" aria-hidden="true"><div class="layar"><div class="bar-atas"><i></i><i></i><i></i><span class="mono muted-d" style="margin-left:auto;font-size:11px">ops.devflow.cloud</span></div><div class="huruf">D</div><span class="badge b-lime pil-status"><span class="titik"></span>engine active · gas v8</span></div>' +
       '<div class="mengambang m1"><b>' + ic('workflow', 'sm lime') + ' Webhook sync</b><span class="mono">200 OK · 84 ms</span></div>' +
       '<div class="mengambang m2"><span class="mono" style="font-size:11px">INVOICE INV-2026-0042</span><b style="font-size:18px">Rp 15.000.000</b><span class="badge b-hijau">paid</span></div>' +
       '<div class="mengambang m3"><b>' + ic('circle-check', 'sm lime') + ' Rilis v1.0 selesai</b><span>ZIP tersimpan di Drive</span></div></div></div></section>' +
       '<section class="strip"><div class="wrap">' + [['gauge', 'Progres Transparan', 'Pantau tahapan pengerjaan live 24/7 tanpa tanya.'], ['receipt', 'Invoice Otomatis', 'PDF instan, verifikasi pembayaran, dan pengingat.'], ['archive', 'Arsip Versi Rapi', 'Release ZIP v1.0, v2.0 aman di Drive Anda.'], ['book-open', 'Dukungan Instalasi', 'Tutorial video mandiri & opsi setup dibantu tim.']]
-        .map(function (x) { return '<div class="it"><span class="ikon-bulat gelap">' + ic(x[0]) + '</span><div><b>' + x[1] + '</b><span>' + x[2] + '</span></div></div>'; }).join('') + '</div></section>' +
+        .map(function (x) { return '<div class="it"><span class="ikon-bulat gelap">' + ic(x[0]) + '</span><div><b>' + x[1] + '</b><span>' + x[2] + '</span></div></div>'; }).join('') + '</div></section>' + logoKlienHtml(d) +
       '<section class="sek" id="layanan"><div class="wrap"><div class="sek-kepala"><div><span class="eyebrow">Spesialisasi kami</span><h2 class="judul-sek mt8">Layanan per Kategori</h2><p>Solusi arsitektur digital disesuaikan dengan skala dan model operasi bisnis.</p></div><button class="btn btn-teks" data-gulir="kontak-form">Konsultasi gratis ' + ic('arrow-right') + '</button></div><div class="g3">' +
       d.layanan.map(function (l) { return '<article class="card naik" style="display:grid;gap:14px"><span class="ikon-bulat">' + ic(l.ikon || 'code') + '</span><h3>' + esc(l.judul) + '</h3><p class="muted" style="font-size:14px">' + esc(l.deskripsi) + '</p><div class="flex antara mt8"><span class="muted" style="font-size:13px">' + esc(l.jumlah) + ' proyek</span><button class="panah-pil" data-gulir="kontak-form" aria-label="Pesan layanan ini">' + ic('arrow-right', 'sm') + '</button></div></article>'; }).join('') + '</div></div></section>' +
       '<section class="panel-gelap" id="proses"><div class="wrap"><div class="kotak"><div><span class="badge b-lime">proses cepat & terukur</span><h2 style="font-size:28px;font-weight:800;margin-top:14px">Dari Ide Bisnis Menjadi <em style="font-style:normal;color:var(--lime-light)">Aplikasi Siap Pakai.</em></h2><p class="muted-d mt16" style="font-size:14.5px">Kami memangkas birokrasi pengembangan perangkat lunak tradisional. Melalui Portal Klien, Anda mendapatkan visibilitas penuh, demo staging, dan persetujuan rilis dalam satu tempat.</p>' +
@@ -81,8 +81,9 @@ Router.daftar('beranda', {
       '<form class="stack" data-form="lead" novalidate><input class="sr" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="g2"><input class="in in-dark" name="nama" placeholder="Nama Anda" required autocomplete="name"><input class="in in-dark" name="kontak" placeholder="Email atau nomor WhatsApp" required></div>' +
       '<div class="kapsul-in">' + ic('send', 'muted-d') + '<input name="kebutuhan" placeholder="Ceritakan singkat kebutuhan aplikasi Anda…" required><button class="btn btn-lime btn-sm" type="submit">Mulai Diskusi ' + ic('arrow-right') + '</button></div>' +
       '<small class="muted-d">' + ic('shield-check', 'sm lime') + ' Kerahasiaan ide & NDA dijamin. Data hanya dipakai untuk menghubungi Anda.</small></form></div></div></section>' + footPublik() +
-      (wa ? '<a class="wa-apung" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent('Halo ' + s.NAMA_STUDIO + ', saya ingin konsultasi pembuatan aplikasi.') + '" target="_blank" rel="noopener" aria-label="Chat WhatsApp">' + ic('message-circle', 'lg') + '</a>' : '');
+      (wa ? '<a class="wa-apung" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent('Halo ' + s.NAMA_STUDIO + ', saya ingin konsultasi pembuatan aplikasi.') + '" target="_blank" rel="noopener" aria-label="Chat WhatsApp">' + ic('message-circle', 'lg') + '</a>' : '') + Musik.tombolHtml();
     Landing.segarkan(ctx);
+    ctx.nanti.push(function () { Hero.mulai($('.hero', ctx.el), h); Musik.pasang(); if (ctx.q.ke && !ctx.segar) { var t = document.getElementById(ctx.q.ke); if (t) t.scrollIntoView({ block: 'start' }); } });
   }
 });
 
@@ -137,7 +138,7 @@ function halamanAuth(ctx, mode) {
     '<form class="stack mt16" data-form="otp" ' + (Auth.email ? '' : 'hidden') + ' novalidate><div class="flex antara"><b style="font-size:14.5px">6 digit kode keamanan (OTP)</b><span class="eyebrow lime">terkirim ke email</span></div><div class="otp">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<input inputmode="numeric" pattern="[0-9]*" aria-label="Digit ' + (i + 1) + '" data-otp="' + i + '"' + (i === 0 ? ' autocomplete="one-time-code"' : ' autocomplete="off"') + '>'; }).join('') + '</div>' +
     '<div class="flex antara muted-d" style="font-size:12.5px"><span>' + ic('timer', 'sm') + ' Kode berlaku 10 menit, sekali pakai</span><button type="button" class="btn-teks lime" style="all:unset;cursor:pointer;color:var(--lime-light);font-weight:600" data-aksi="kirim-ulang">Kirim ulang</button></div>' +
     '<button type="button" class="btn btn-ghost btn-sm" data-aksi="magic">' + ic('link') + ' Kirim Magic Link instan via email</button><button class="btn btn-lime btn-blok" type="submit">' + ic('lock') + ' Verifikasi & Masuk Portal</button></form>' +
-    '<div class="mt16" ' + (cid ? '' : 'hidden') + ' data-google><div class="flex muted-d" style="font-size:12.5px;margin:6px 0 10px"><span style="flex:1;height:1px;background:var(--border-dark)"></span>Admin<span style="flex:1;height:1px;background:var(--border-dark)"></span></div><div id="tombolGoogle" style="display:flex;justify-content:center;min-height:44px"></div></div></div>' +
+    '<div class="mt16" ' + (cid ? '' : 'hidden') + ' data-google><div class="flex muted-d" style="font-size:12.5px;margin:6px 0 10px"><span style="flex:1;height:1px;background:var(--border-dark)"></span>Admin &amp; Tim<span style="flex:1;height:1px;background:var(--border-dark)"></span></div><div id="tombolGoogle" style="display:flex;justify-content:center;min-height:44px"></div></div></div>' +
     '<div class="kartu-form-gelap" style="padding:20px"><div class="flex antara"><b>' + ic('timer', 'lime') + ' Manajemen Sesi Otomatis</b><span class="badge b-garis">prd §5.2</span></div><div class="info-gelap mt16">' + ic('shield-check', 'lime') + '<span>Sesi berlaku maksimal <b style="color:#fff">12 jam</b> dan berakhir otomatis setelah <b style="color:#fff">30 menit</b> tanpa aktivitas. Peringatan muncul 5 menit sebelumnya dengan opsi perpanjang. Logout langsung mencabut token di server.</span></div></div></div></div>' +
     '<div class="flex wr" style="justify-content:center;gap:28px;margin-top:36px;font-size:13px">' + [['message-circle', 'Verifikasi nomor WhatsApp'], ['refresh-cw', 'Pencabutan sesi zero-trust'], ['fingerprint', 'Jejak audit multi-perangkat']].map(function (x) { return '<span class="muted-d">' + ic(x[0], 'lime') + ' ' + x[1] + '</span>'; }).join('') + '</div></div></section>' + footPublik();
   if (ctx.q.ml) ctx.nanti.push(function () { masukMagic(ctx.q.ml); });
@@ -176,7 +177,9 @@ document.addEventListener('submit', function (e) {
   if (jenis === 'daftar') {
     e.preventDefault(); var d = UI.bacaForm(f); d.perangkat = perangkatId(); UI.tandaiGalat(f);
     UI.sibuk(btn, T('auth.daftar', d).then(function (r) {
-      f.innerHTML = '<div class="kosong"><span class="ikon-bulat lg">' + ic('circle-check', 'lg') + '</span><b>Pendaftaran diterima!</b><span>Akun Anda akan aktif setelah disetujui admin. Kami kabari lewat email / WhatsApp, lalu Anda bisa masuk dengan email ' + esc(d.email) + '.</span></div>';
+      f.innerHTML = '<div class="kosong"><span class="ikon-bulat lg">' + ic('circle-check', 'lg') + '</span><b>Pendaftaran diterima!</b><span>Akun Anda akan aktif setelah disetujui admin. Kami kabari lewat email / WhatsApp, lalu Anda bisa masuk dengan email ' + esc(d.email) + '.</span></div>' +
+        (f.dataset.sukses === 'lengkap' ? '<div class="stack"><a class="btn btn-dark btn-blok" href="#/?ke=portofolio">' + ic('eye') + ' Lihat portofolio sambil menunggu</a><a class="btn btn-line btn-blok" href="#/masuk">' + ic('log-in') + ' Ke halaman masuk</a></div>' : '');
+      if (f.dataset.sukses === 'lengkap') f.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }).catch(function (er) { UI.tandaiGalat(f, er); UI.galat(er); }));
   }
   if (jenis === 'darurat') {

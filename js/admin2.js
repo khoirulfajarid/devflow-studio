@@ -89,7 +89,8 @@ Router.daftar('admin/blast', {
   muat: function () { var t = hst('blast', { tab: 'blast' }).tab; return t === 'blast' ? [['blast.list', {}]] : t === 'antrean' ? [['notif.antrean', {}]] : [['notif.config', {}]]; },
   render: function (ctx) {
     var h = hst('blast', { tab: 'blast', kanal: 'WA', segmen: 'semua', kriteria: '', ukuran: 20, jeda: '5', pesan: 'Halo {nama} 👋\nKami punya penawaran *maintenance & upgrade* untuk aplikasi Anda bulan ini. Balas pesan ini untuk konsultasi gratis.\n— {studio}', judul: 'Penawaran maintenance' });
-    var dasar = kepalaAdmin('megaphone', 'WhatsApp & notifikasi', 'Blast & Notifikasi') + tabsHtml([['blast', 'Blast WhatsApp / Email', 'megaphone'], ['antrean', 'Antrean & riwayat', 'inbox'], ['config', 'Konfigurasi', 'settings']], h.tab, 'tab-blast');
+    var dasar = kepalaAdmin('megaphone', 'WhatsApp & notifikasi', 'Blast & Notifikasi') + tabsHtml([['blast', 'Blast WhatsApp / Email', 'megaphone'], ['antrean', 'Antrean & riwayat', 'inbox']].concat(Sesi.me && Sesi.me.tim ? [] : [['config', 'Konfigurasi', 'settings']]), h.tab, 'tab-blast');
+    if (h.tab === 'config' && Sesi.me && Sesi.me.tim) h.tab = 'blast';
     if (h.tab === 'antrean') return Q('notif.antrean', {}).then(function (d) {
       if (ctx.basi()) return; var r = d.ringkas;
       ctx.el.innerHTML = dasar + '<div class="g4">' + [['Menunggu', r.Antri + (r.Proses || 0)], ['Terkirim', r.Terkirim], ['Gagal', r.Gagal], ['Dibatalkan', r.Batal]].map(function (k) { return '<div class="kpi"><span class="eyebrow">' + k[0] + '</span><div class="angka">' + (k[1] || 0) + '</div></div>'; }).join('') + '</div>' +
@@ -103,9 +104,11 @@ Router.daftar('admin/blast', {
         '<div class="field"><label>Token Fonnte</label><input class="in" type="password" autocomplete="off" data-cfg="token" placeholder="' + esc(c.tokenAda ? c.token + ' (isi untuk ganti)' : 'Tempel token dari fonnte.com → Device') + '"><small>Disimpan di Script Properties, tampil tersamar. <a href="https://fonnte.com" target="_blank" rel="noopener">fonnte.com ↗</a></small></div>' +
         '<div class="flex wr"><button class="btn btn-line btn-sm" data-wa-perangkat>' + ic('smartphone') + ' Cek perangkat</button><button class="btn btn-line btn-sm" data-wa-tes>' + ic('send') + ' Kirim tes WA</button></div><div data-info-perangkat class="muted" style="font-size:13px"></div>' +
         '<div class="g2"><div class="field"><label>Ukuran batch blast</label><div class="seg" data-seg-batch>' + [10, 20, 50].map(function (n) { return '<button type="button" data-n="' + n + '" class="' + (c.batchDefault === n ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div></div>' + UI.bidang({ k: 'jeda', label: 'Jeda antarpesan (detik, boleh "3-8")' }, c.jeda) + '</div>' +
-        '<label class="flex antara"><span class="lbl">Deteksi otomatis nomor terdaftar WA</span><label class="switch"><input type="checkbox" data-cfg="deteksiOtomatis"' + (c.deteksiOtomatis ? ' checked' : '') + '><span></span></label></label></section>' +
+        '<div class="flex antara"><span class="lbl">Deteksi otomatis nomor terdaftar WA</span><label class="switch"><input type="checkbox" data-cfg="deteksiOtomatis" aria-label="Deteksi otomatis nomor terdaftar WA"' + (c.deteksiOtomatis ? ' checked' : '') + '><span></span></label></div></section>' +
         '<section class="card stack"><div class="flex antara"><h3>' + ic('mail', 'hijau') + ' Email (Gmail)</h3><label class="switch"><input type="checkbox" data-cfg="emailAktif"' + (c.emailAktif ? ' checked' : '') + '><span></span></label></div><p class="muted" style="font-size:13px">Sisa kuota hari ini: <b style="color:#0B1F14">' + c.kuotaEmail + '</b> email (Gmail ±100/hari, Workspace ±1.500/hari). OTP & invoice diprioritaskan di atas blast.</p>' +
-        UI.bidang({ k: 'namaPengirim', label: 'Nama pengirim' }, c.namaPengirim) + '<div class="field"><label>Mode pengiriman</label><select class="in" data-cfg="mode"><option value="FALLBACK"' + (c.mode === 'FALLBACK' ? ' selected' : '') + '>WA bila terverifikasi, selain itu email (PRD FR-3.3)</option><option value="KEDUANYA"' + (c.mode === 'KEDUANYA' ? ' selected' : '') + '>Kirim WA dan email</option></select></div>' +
+        UI.bidang({ k: 'brand', label: 'Nama brand di WhatsApp & email (kosongkan = pakai Nama Studio "' + (c.namaStudio || '') + '")', ph: c.namaStudio }, c.brand) +
+        '<small class="muted" style="margin-top:-6px">Dipakai untuk variabel <code class="mono">{studio}</code>, kop & subjek email, serta draf AI.</small>' +
+        UI.bidang({ k: 'namaPengirim', label: 'Nama pengirim email (kosongkan = nama brand)' }, c.namaPengirim) + '<div class="field"><label>Mode pengiriman</label><select class="in" data-cfg="mode"><option value="FALLBACK"' + (c.mode === 'FALLBACK' ? ' selected' : '') + '>WA bila terverifikasi, selain itu email (PRD FR-3.3)</option><option value="KEDUANYA"' + (c.mode === 'KEDUANYA' ? ' selected' : '') + '>Kirim WA dan email</option></select></div>' +
         '<button class="btn btn-line btn-sm" data-email-tes>' + ic('send') + ' Kirim tes email ke saya</button><p class="muted" style="font-size:12.5px">Pemicu antrean: ' + (c.triggerAktif ? '<b class="hijau">aktif (tiap 1 menit)</b>' : '<b class="galat">belum aktif</b>') + ' · ' + c.antri + ' pesan menunggu</p></section></div>' +
         '<section class="card mt24"><h3>Matriks notifikasi otomatis</h3><p class="muted" style="font-size:13px">Pilih event yang dikirim per kanal. Klik ✎ untuk menyunting isi pesan. Variabel: {nama} {studio} {link} + variabel khusus event.</p><div class="tbl-wrap mt16" style="box-shadow:none;border:1px solid #EEF0EE"><table class="tbl"><thead><tr><th>Event</th><th>Untuk</th><th>WA</th><th>Email</th><th></th></tr></thead><tbody>' +
         Object.keys(c.matriks).map(function (k) { var m = c.matriks[k]; return '<tr data-ev="' + k + '"><td><b style="font-size:13.5px">' + esc(m.label) + '</b><div class="kecil mono">' + k + '</div></td><td><span class="badge b-abu">' + m.untuk + '</span></td><td><label class="switch"><input type="checkbox" data-mx="wa"' + (m.wa ? ' checked' : '') + (m.untuk === 'admin' ? ' disabled' : '') + '><span></span></label></td><td><label class="switch"><input type="checkbox" data-mx="email"' + (m.email ? ' checked' : '') + '><span></span></label></td><td class="aksi"><button class="btn btn-line btn-xs" data-ubah-ev="' + k + '">' + ic('pencil') + '</button></td></tr>' +
@@ -169,7 +172,7 @@ document.addEventListener('click', function (e) {
     $$('[data-ev]').forEach(function (r) { var k = r.dataset.ev; matriks[k] = { wa: $('[data-mx="wa"]', r).checked, email: $('[data-mx="email"]', r).checked, subjek: $('[name="subjek_' + k + '"]').value, pesan: $('[name="pesan_' + k + '"]').value }; });
     var on = $('[data-seg-batch] .on');
     UI.sibuk(e.target.closest('button'), T('notif.configSimpan', { waAktif: cfgEl('waAktif').checked, emailAktif: cfgEl('emailAktif').checked, mode: cfgEl('mode').value, token: cfgEl('token').value.trim(), batchDefault: on ? Number(on.dataset.n) : c.batchDefault,
-      jeda: $('[name=jeda]').value.trim(), deteksiOtomatis: cfgEl('deteksiOtomatis').checked, namaPengirim: $('[name=namaPengirim]').value.trim(), matriks: matriks }).then(function () { UI.toast('Konfigurasi notifikasi disimpan.'); Router.muatUlang(); }).catch(UI.galat));
+      jeda: $('[name=jeda]').value.trim(), deteksiOtomatis: cfgEl('deteksiOtomatis').checked, namaPengirim: $('[name=namaPengirim]').value.trim(), brand: $('[name=brand]').value.trim(), matriks: matriks }).then(function () { UI.toast('Konfigurasi notifikasi disimpan.'); Router.muatUlang(); }).catch(UI.galat));
   }
 });
 document.addEventListener('input', function (e) { var ta = e.target.closest('[data-pesan-blast]'); if (ta) { hst('blast').pesan = ta.value; var p = $('[data-pratinjau-blast]'); if (p) p.innerHTML = pratinjauBlast(ta.value, (Router.ctx.el.penerimaValid || [])[0]); } });
@@ -190,41 +193,213 @@ function jalankanOtomatis(id) {
 var KONTEN_FORM = {
   Layanan: [{ k: 'judul', label: 'Judul layanan', wajib: true }, { k: 'ikon', label: 'Ikon', tipe: 'pilih', opsi: ['code', 'layout-dashboard', 'monitor', 'users', 'message-circle', 'shield-check', 'database', 'smartphone', 'workflow', 'receipt', 'bot', 'globe'] }, { k: 'deskripsi', label: 'Deskripsi', tipe: 'area', lebar: 'penuh' }, { k: 'jumlah_proyek', label: 'Jumlah proyek', tipe: 'angka' }, { k: 'urutan', label: 'Urutan', tipe: 'angka' }, { k: 'tayang', label: 'Tayang', tipe: 'cek' }],
   Portofolio: [{ k: 'judul', label: 'Judul', wajib: true }, { k: 'kategori', label: 'Kategori' }, { k: 'badge', label: 'Badge' }, { k: 'teknologi', label: 'Teknologi (pisahkan koma)' }, { k: 'deskripsi', label: 'Deskripsi', tipe: 'area', lebar: 'penuh' }, { k: 'gambar', label: 'URL gambar (beberapa dipisah koma = slideshow)', lebar: 'penuh' }, { k: 'link_demo', label: 'Link demo', tipe: 'url' }, { k: 'urutan', label: 'Urutan', tipe: 'angka' }, { k: 'tayang', label: 'Tayang', tipe: 'cek' }],
-  Testimoni: [{ k: 'nama', label: 'Nama', wajib: true }, { k: 'jabatan', label: 'Jabatan' }, { k: 'perusahaan', label: 'Perusahaan' }, { k: 'rating', label: 'Rating (1–5)', tipe: 'angka' }, { k: 'isi', label: 'Isi testimoni', tipe: 'area', lebar: 'penuh' }, { k: 'urutan', label: 'Urutan', tipe: 'angka' }, { k: 'tayang', label: 'Tayang', tipe: 'cek' }]
+  Testimoni: [{ k: 'nama', label: 'Nama', wajib: true }, { k: 'jabatan', label: 'Jabatan' }, { k: 'perusahaan', label: 'Perusahaan' }, { k: 'rating', label: 'Rating (1–5)', tipe: 'angka' }, { k: 'isi', label: 'Isi testimoni', tipe: 'area', lebar: 'penuh' }, { k: 'urutan', label: 'Urutan', tipe: 'angka' }, { k: 'tayang', label: 'Tayang', tipe: 'cek' }],
+  Logo_Klien: [{ k: 'nama', label: 'Nama klien / perusahaan', wajib: true }, { k: 'tautan', label: 'Tautan website (opsional)', tipe: 'url', ph: 'https://…' }, { k: 'logo', label: 'URL logo (terisi otomatis setelah unggah)', lebar: 'penuh' }, { k: 'urutan', label: 'Urutan', tipe: 'angka' }, { k: 'tayang', label: 'Tayang', tipe: 'cek' }]
 };
+/** v1.1 — kunci pengaturan yang punya tab sendiri (tidak tampil di "Teks & statistik"). */
+function kunciTabKhusus(k) { return /^(HERO_|LOGO_|MUSIK_)/.test(k) || k === 'NAMA_STUDIO'; }
+var TAB_KONTEN = [['Layanan', 'Layanan', 'layers'], ['Portofolio', 'Portofolio', 'layout-grid'], ['Testimoni', 'Testimoni', 'quote'], ['Logo_Klien', 'Logo Klien', 'handshake'],
+  ['hero', 'Hero & Latar', 'image'], ['brand', 'Logo & Brand', 'palette'], ['musik', 'Musik Latar', 'music'], ['teks', 'Teks & statistik', 'pencil']];
 Router.daftar('admin/konten', {
   judul: 'Konten Landing', kerangka: 'tabel',
-  muat: function () { var t = hst('konten', { tab: 'Layanan' }).tab; return t === 'teks' ? [['set.list', {}]] : [['konten.list', { tabel: t }]]; },
+  muat: function () { var t = hst('konten', { tab: 'Layanan' }).tab; return /^(teks|hero|brand|musik)$/.test(t) ? [['set.list', {}]] : t === 'Logo_Klien' ? [['konten.list', { tabel: t }], ['set.list', {}]] : [['konten.list', { tabel: t }]]; },
   render: function (ctx) {
-    var h = hst('konten', { tab: 'Layanan' }), dasar = kepalaAdmin('monitor', 'Konten landing', 'Konten Landing Page', '<a class="btn btn-line btn-sm" href="#/" target="_blank">' + ic('external-link') + ' Lihat landing</a>') + tabsHtml([['Layanan', 'Layanan', 'layers'], ['Portofolio', 'Portofolio', 'layout-grid'], ['Testimoni', 'Testimoni', 'quote'], ['teks', 'Teks & statistik', 'pencil']], h.tab, 'tab-konten');
-    if (h.tab === 'teks') return Q('set.list', {}).then(function (d) {
+    var h = hst('konten', { tab: 'Layanan' });
+    if (h.tab !== 'musik' && Musik.pratinjauAktif) { Musik.pratinjauAktif = false; Musik.henti(true); }
+    var dasar = kepalaAdmin('monitor', 'Konten landing', 'Konten Landing Page', '<a class="btn btn-line btn-sm" href="#/" target="_blank">' + ic('external-link') + ' Lihat landing</a>') + tabsHtml(TAB_KONTEN, h.tab, 'tab-konten');
+    if (/^(teks|hero|brand|musik)$/.test(h.tab)) return Q('set.list', {}).then(function (d) {
       if (ctx.basi()) return;
-      ctx.el.innerHTML = dasar + '<section class="card"><form data-form-set>' + UI.form(d.pengaturan.filter(function (s) { return s.publik; }).map(function (s) { return { k: s.kunci, label: s.keterangan, tipe: /DESKRIPSI/.test(s.kunci) ? 'area' : 'teks', lebar: /DESKRIPSI|TAGLINE/.test(s.kunci) ? 'penuh' : '' }; }), d.pengaturan.reduce(function (o, s) { o[s.kunci] = s.nilai; return o; }, {})) + '<button class="btn btn-lime mt16" type="submit">' + ic('check') + ' Simpan teks landing</button></form></section>';
+      var nilai = d.pengaturan.reduce(function (o, s) { o[s.kunci] = s.nilai; return o; }, {});
+      ctx.el.nilai = nilai;
+      if (h.tab === 'teks') { ctx.el.innerHTML = dasar + '<section class="card"><form data-form-set>' + UI.form(d.pengaturan.filter(function (s) { return s.publik && !kunciTabKhusus(s.kunci); }).map(function (s) { return { k: s.kunci, label: s.keterangan, tipe: /DESKRIPSI/.test(s.kunci) ? 'area' : 'teks', lebar: /DESKRIPSI|TAGLINE/.test(s.kunci) ? 'penuh' : '' }; }), nilai) + '<button class="btn btn-lime mt16" type="submit">' + ic('check') + ' Simpan teks landing</button></form></section>'; return; }
+      ctx.el.innerHTML = dasar + (h.tab === 'hero' ? panelHero(nilai) : h.tab === 'brand' ? panelBrand(nilai) : panelMusik(nilai));
+      ctx.nanti.push(h.tab === 'hero' ? pratinjauHero : h.tab === 'brand' ? pratinjauBrand : sesuaikanMusik);
     });
-    return Q('konten.list', { tabel: h.tab }).then(function (rows) {
+    var muat = h.tab === 'Logo_Klien' ? Promise.all([Q('konten.list', { tabel: h.tab }), Q('set.list', {})]) : Q('konten.list', { tabel: h.tab }).then(function (r) { return [r]; });
+    return muat.then(function (x) {
       if (ctx.basi()) return;
-      ctx.el.innerHTML = dasar + '<div class="flex antara mb16"><span class="muted" style="font-size:13px">' + rows.length + ' item · urutan kecil tampil lebih dulu</span><button class="btn btn-lime btn-sm" data-konten-baru>' + ic('plus') + ' Tambah ' + h.tab + '</button></div>' +
-        UI.tabel([{ label: 'Item', f: function (r) { return '<b>' + esc(r.judul || r.nama) + '</b><div class="kecil">' + esc(potong(r.deskripsi || r.isi || r.jabatan || '', 90)) + '</div>'; } }, { label: 'Urutan', k: 'urutan' }, { label: 'Tayang', f: function (r) { return r.tayang === 'TIDAK' ? '<span class="badge b-abu">disembunyikan</span>' : '<span class="badge b-hijau">tayang</span>'; } },
-          { label: '', kelas: 'aksi', f: function (r) { return '<button class="btn btn-line btn-xs" data-konten-ubah="' + esc(r.id) + '">' + ic('pencil') + '</button> <button class="btn btn-line btn-xs" data-konten-hapus="' + esc(r.id) + '">' + ic('trash-2') + '</button>'; } }], rows, { kosong: 'Belum ada konten' });
+      var rows = x[0], logo = h.tab === 'Logo_Klien';
+      var setLogo = logo ? x[1].pengaturan.reduce(function (o, s) { o[s.kunci] = s.nilai; return o; }, {}) : null;
+      ctx.el.innerHTML = dasar + (logo ? panelLogoKlien(setLogo, rows) : '') + '<div class="flex antara mb16 wr"><span class="muted" style="font-size:13px">' + rows.length + ' item · urutan kecil tampil lebih dulu</span><button class="btn btn-lime btn-sm" data-konten-baru>' + ic('plus') + ' Tambah ' + (logo ? 'Logo Klien' : h.tab) + '</button></div>' +
+        UI.tabel([{ label: 'Item', f: function (r) { return '<div class="flex">' + (logo ? (urlAman(r.logo) ? '<img src="' + esc(urlAman(r.logo)) + '" alt="" style="height:36px;max-width:110px;object-fit:contain" referrerpolicy="no-referrer">' : '<span class="ikon-bulat">' + ic('image') + '</span>') : '') + '<div><b>' + esc(r.judul || r.nama) + '</b><div class="kecil">' + esc(potong(r.deskripsi || r.isi || r.jabatan || r.tautan || '', 90)) + '</div></div></div>'; } }, { label: 'Urutan', k: 'urutan' }, { label: 'Tayang', f: function (r) { return r.tayang === 'TIDAK' ? '<span class="badge b-abu">disembunyikan</span>' : '<span class="badge b-hijau">tayang</span>'; } },
+          { label: '', kelas: 'aksi', f: function (r) { return '<button class="btn btn-line btn-xs" data-konten-ubah="' + esc(r.id) + '">' + ic('pencil') + '</button> <button class="btn btn-line btn-xs" data-konten-hapus="' + esc(r.id) + '">' + ic('trash-2') + '</button>'; } }], rows, { kosong: logo ? 'Belum ada logo klien' : 'Belum ada konten', kosongSub: logo ? 'Section "Dipercaya oleh" tampil di landing setelah minimal satu logo ditambahkan.' : '' });
       ctx.el.rows = rows;
+      if (logo) ctx.nanti.push(pratinjauLogoKlien);
     });
   }
 });
 function potong(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function segHtml(nama, opsi, nilai) { return '<div class="seg" data-seg-set="' + nama + '">' + opsi.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" class="' + (String(nilai) === String(o[0]) ? 'on' : '') + '">' + (o[2] ? ic(o[2], 'sm') + ' ' : '') + esc(o[1]) + '</button>'; }).join('') + '</div><input type="hidden" name="' + nama + '" value="' + esc(nilai) + '">'; }
+function rentangHtml(nama, label, nilai, min, max, satuan) { return '<div class="field"><label>' + esc(label) + '</label><div class="rentang"><input type="range" name="' + nama + '" min="' + min + '" max="' + max + '" value="' + esc(nilai) + '"><output>' + esc(nilai) + (satuan || '') + '</output></div></div>'; }
+function saklarHtml(nama, label, aktif) { return '<div class="flex antara" style="gap:16px"><span class="lbl">' + label + '</span><label class="switch"><input type="checkbox" name="' + nama + '" aria-label="' + esc(label.replace(/<[^>]+>/g, '')) + '"' + (aktif ? ' checked' : '') + '><span></span></label></div>'; }
+function bacaSet(f) { var d = UI.bacaForm(f), o = {}; Object.keys(d).forEach(function (k) { o[k] = typeof d[k] === 'boolean' ? (d[k] ? 'YA' : 'TIDAK') : d[k]; }); return o; }
+function simpanSet(btn, nilai, pesan) {
+  return UI.sibuk(btn, T('set.simpan', { nilai: nilai }).then(function () {
+    UI.toast(pesan || 'Pengaturan disimpan. Landing page diperbarui.'); try { localStorage.removeItem('df_landing_v1'); } catch (er) { }
+    var L = Landing.data(); Object.assign(L.setelan, nilai); Landing.simpan(L);
+    if (nilai.LOGO_APP !== undefined || nilai.NAMA_STUDIO !== undefined || nilai.LOGO_APP_NAMA !== undefined) { if (Sesi.boot) { if (nilai.LOGO_APP !== undefined) Sesi.boot.logo = nilai.LOGO_APP; if (nilai.NAMA_STUDIO) Sesi.boot.studio = nilai.NAMA_STUDIO; if (nilai.LOGO_APP_NAMA) Sesi.boot.logoNama = nilai.LOGO_APP_NAMA !== 'TIDAK'; Sesi.terapkanBoot(Sesi.boot); } Shell.segarkanBrand(); }
+    Router.muatUlang();
+  }).catch(UI.galat));
+}
+
+/* ---------- Logo klien: pengaturan section + pratinjau ---------- */
+function panelLogoKlien(n, rows) {
+  return '<section class="card mb16"><form class="stack" data-form-logo-klien><div class="flex antara wr"><div><h3>Section "Dipercaya oleh"</h3><p class="muted" style="font-size:13px">Logo klien tampil di bawah hero, bergerak (marquee) atau grid diam. Disorot = berhenti; aksesibel untuk pengguna yang mematikan animasi.</p></div>' + saklarHtml('LOGO_KLIEN_AKTIF', 'Tampilkan', n.LOGO_KLIEN_AKTIF !== 'TIDAK') + '</div>' +
+    '<div class="g2">' + UI.bidang({ k: 'LOGO_KLIEN_JUDUL', label: 'Judul section' }, n.LOGO_KLIEN_JUDUL) + '<div class="field"><label>Gaya tampilan</label>' + segHtml('LOGO_KLIEN_MODE', [['BERJALAN', 'Berjalan (marquee)', 'arrow-right'], ['GRID', 'Grid diam', 'layout-grid']], n.LOGO_KLIEN_MODE || 'BERJALAN') + '</div>' +
+    rentangHtml('LOGO_KLIEN_TINGGI', 'Tinggi logo', n.LOGO_KLIEN_TINGGI || 48, 24, 120, ' px') + rentangHtml('LOGO_KLIEN_DURASI', 'Kecepatan: durasi satu putaran (kecil = cepat)', n.LOGO_KLIEN_DURASI || 30, 5, 120, ' dtk') + '</div>' +
+    saklarHtml('LOGO_KLIEN_ABU', 'Logo abu-abu, berwarna saat disorot', n.LOGO_KLIEN_ABU !== 'TIDAK') +
+    '<div class="field"><label>Pratinjau</label><div data-pratinjau-logo style="border:1px solid #EEF0EE;border-radius:14px;overflow:hidden"></div></div>' + panduanUkuran('logoKlien') +
+    '<div><button class="btn btn-dark btn-sm" type="submit">' + ic('check') + ' Simpan pengaturan section</button></div></form></section>';
+}
+function pratinjauLogoKlien() {
+  var f = $('[data-form-logo-klien]'), box = $('[data-pratinjau-logo]'); if (!f || !box) return;
+  var s = bacaSet(f), rows = (Router.ctx.el.rows || []).filter(function (r) { return r.tayang !== 'TIDAK'; }).map(function (r) { return { nama: r.nama, logo: r.logo, tautan: '' }; });
+  box.innerHTML = rows.some(function (r) { return urlAman(r.logo); }) ? logoKlienHtml({ setelan: Object.assign({}, s, { LOGO_KLIEN_AKTIF: 'YA' }), klien: rows }) : '<p class="muted" style="padding:18px;font-size:13px">Tambahkan logo klien di bawah untuk melihat pratinjau.</p>';
+}
+
+/* ---------- Hero & latar ---------- */
+function panelHero(n) {
+  var gambar = String(n.HERO_GAMBAR || '').split(/[\n,]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  return '<div class="grid g-1-1" style="align-items:start"><section class="card stack"><form class="stack" data-form-hero><h3>Latar hero</h3>' +
+    '<div class="field"><label>Mode latar</label>' + segHtml('HERO_MODE', [['BAWAAN', 'Bawaan', 'sparkles'], ['GAMBAR', 'Satu foto', 'image'], ['SLIDE', 'Slideshow', 'images'], ['VIDEO', 'Video YouTube', 'square-play']], n.HERO_MODE || 'BAWAAN') + '</div>' +
+    '<div class="field" data-hero-blok="gambar"><label>Foto hero (maks 8 · urutan = urutan slide)</label><input type="hidden" name="HERO_GAMBAR" value="' + esc(gambar.join('\n')) + '"><div class="daftar-gambar" data-daftar-hero>' + daftarGambarHero(gambar) + '</div>' +
+    '<div class="flex wr"><label class="btn btn-line btn-sm">' + ic('upload') + ' Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-unggah-hero></label><button type="button" class="btn btn-teks btn-sm" data-url-hero>' + ic('link') + ' Tambah dari URL</button></div>' + panduanUkuran('hero') + '</div>' +
+    '<div data-hero-blok="slide">' + rentangHtml('HERO_INTERVAL', 'Durasi tiap foto (slideshow)', n.HERO_INTERVAL || 6, 3, 30, ' dtk') + '</div>' +
+    '<div class="stack" data-hero-blok="video">' + UI.bidang({ k: 'HERO_VIDEO', label: 'URL video company profile (YouTube)', tipe: 'url', ph: 'https://youtu.be/…' }, n.HERO_VIDEO) +
+    saklarHtml('HERO_VIDEO_LATAR', 'Putar senyap sebagai latar (laptop)', n.HERO_VIDEO_LATAR !== 'TIDAK') + panduanUkuran('video') + '<p class="muted" style="font-size:12.5px">Tombol "Video Profil" (dengan suara) muncul di hero setiap kali URL video diisi — di mode apa pun.</p></div>' +
+    '<h3 class="mt8">Overlay gradasi</h3><div class="g2"><div class="field"><label>Warna awal</label><div class="warna-in"><input type="color" name="HERO_WARNA_1" value="' + esc(warnaAman(n.HERO_WARNA_1, '#00150C')) + '"><code class="mono" data-kode-warna="HERO_WARNA_1">' + esc(warnaAman(n.HERO_WARNA_1, '#00150C')) + '</code></div></div>' +
+    '<div class="field"><label>Warna akhir</label><div class="warna-in"><input type="color" name="HERO_WARNA_2" value="' + esc(warnaAman(n.HERO_WARNA_2, '#012114')) + '"><code class="mono" data-kode-warna="HERO_WARNA_2">' + esc(warnaAman(n.HERO_WARNA_2, '#012114')) + '</code></div></div>' +
+    rentangHtml('HERO_ARAH', 'Arah gradasi', n.HERO_ARAH || 135, 0, 360, '°') + rentangHtml('HERO_OPACITY', 'Kepekatan overlay (0 = foto jelas, 100 = gelap penuh)', n.HERO_OPACITY || 78, 0, 100, '%') + '</div>' +
+    '<div class="flex wr"><button class="btn btn-lime" type="submit">' + ic('check') + ' Simpan hero</button><button class="btn btn-line btn-sm" type="button" data-hero-bawaan>↺ Warna bawaan</button></div></form></section>' +
+    '<section class="card stack" style="position:sticky;top:88px"><div class="flex antara"><h3>Pratinjau</h3><a class="btn btn-teks btn-sm" href="#/" target="_blank">' + ic('external-link') + ' Buka landing</a></div><div class="pratinjau-hero" data-pratinjau-hero></div>' +
+    '<p class="muted" style="font-size:12.5px">Pratinjau memakai foto pertama. Teks hero diubah di tab <b>Teks & statistik</b>. Teks selalu terbaca: naikkan kepekatan bila foto terang.</p></section></div>';
+}
+function daftarGambarHero(g) { return g.length ? g.map(function (u, i) { return '<figure><img src="' + esc(urlAman(u)) + '" alt="" referrerpolicy="no-referrer"><span class="no">' + (i + 1) + '</span><figcaption><button type="button" data-geser-hero="' + i + ':-1" aria-label="Geser ke kiri">' + ic('arrow-left', 'sm') + '</button><button type="button" data-geser-hero="' + i + ':1" aria-label="Geser ke kanan">' + ic('arrow-right', 'sm') + '</button><button type="button" data-hapus-hero="' + i + '" aria-label="Hapus">' + ic('trash-2', 'sm') + '</button></figcaption></figure>'; }).join('') : '<p class="muted" style="font-size:13px">Belum ada foto.</p>'; }
+function gambarHero() { var i = $('[name=HERO_GAMBAR]'); return i ? i.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) : []; }
+function aturGambarHero(g) { $('[name=HERO_GAMBAR]').value = g.join('\n'); $('[data-daftar-hero]').innerHTML = daftarGambarHero(g); pratinjauHero(); }
+function pratinjauHero() {
+  var f = $('[data-form-hero]'), box = $('[data-pratinjau-hero]'); if (!f || !box) return;
+  var s = bacaSet(f), mode = s.HERO_MODE;
+  $$('[data-hero-blok]', f).forEach(function (b) { var k = b.dataset.heroBlok; b.hidden = !(k === 'gambar' ? mode === 'GAMBAR' || mode === 'SLIDE' : k === 'slide' ? mode === 'SLIDE' : true); });
+  var h = Hero.atur(s), judul = (Landing.data().setelan.TAGLINE || '').split(',')[0];
+  if (h.mode === 'SLIDE') h.gambar = h.gambar.slice(0, 1);
+  box.innerHTML = (h.mode === 'BAWAAN' ? '<div class="hero-latar"><div class="hero-ov" style="background:var(--grad-hero)"></div></div>' : Hero.latar(h).replace(/<div class="hero-titik"[\s\S]*$/, '')) + '<div class="teks"><b>' + esc(judul) + '</b><span>' + (h.mode === 'BAWAAN' ? 'Latar gradasi bawaan + ilustrasi dasbor' : h.mode === 'VIDEO' ? 'Video ' + (h.latarVideo ? 'diputar senyap sebagai latar' : 'hanya lewat tombol') : h.mode === 'SLIDE' ? gambarHero().length + ' foto · ganti tiap ' + h.interval + ' dtk' : 'Satu foto') + '</span></div>';
+}
+
+/* ---------- Logo & brand ---------- */
+function panelBrand(n) {
+  return '<div class="grid g-1-1" style="align-items:start"><section class="card"><form class="stack" data-form-brand><h3>Logo & nama aplikasi</h3>' +
+    UI.bidang({ k: 'NAMA_STUDIO', label: 'Nama studio / brand (tampil di landing, portal, invoice)', wajib: true }, n.NAMA_STUDIO) +
+    '<div class="field"><label>Logo aplikasi</label><input type="hidden" name="LOGO_APP" value="' + esc(urlAman(n.LOGO_APP)) + '"><div class="flex wr"><label class="btn btn-line btn-sm">' + ic('upload') + ' Unggah logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-unggah-logo-app></label><button type="button" class="btn btn-teks btn-sm" data-hapus-logo-app>Pakai monogram bawaan</button></div></div>' +
+    saklarHtml('LOGO_APP_NAMA', 'Tampilkan nama di samping logo', n.LOGO_APP_NAMA !== 'TIDAK') + panduanUkuran('logoApp') +
+    '<div><button class="btn btn-lime" type="submit">' + ic('check') + ' Simpan logo & nama</button></div></form></section>' +
+    '<section class="card stack"><h3>Pratinjau</h3><div class="logo-pratinjau" data-pratinjau-brand></div><p class="muted" style="font-size:12.5px">Logo dipakai di navigasi landing, footer, halaman masuk & pendaftaran, sidebar dashboard, kop email notifikasi, dan ikon tab browser.</p>' +
+    '<div class="panduan-ukuran">' + ic('smartphone', 'sm') + '<span><b>Ikon aplikasi di HP (PWA)</b> memakai berkas <code class="mono">img/icon-192.png</code> & <code class="mono">icon-512.png</code> di repositori frontend. Ganti kedua berkas itu dengan logo Anda (192 × 192 & 512 × 512 px, PNG) lalu push ulang.</span></div>' +
+    (Sesi.me && !Sesi.me.tim ? '<div class="panduan-ukuran">' + ic('message-circle', 'sm') + '<span>Nama brand di <b>WhatsApp & email</b> diatur di <a href="#/admin/blast">Blast & Notifikasi → Konfigurasi</a>.</span></div>' : '') + '</section></div>';
+}
+function pratinjauBrand() {
+  var f = $('[data-form-brand]'), box = $('[data-pratinjau-brand]'); if (!f || !box) return;
+  var s = bacaSet(f), u = urlAman(s.LOGO_APP), nama = s.NAMA_STUDIO || 'DevFlow Studio';
+  var tanda = u ? '<img class="logo-img" src="' + esc(u) + '" alt="" referrerpolicy="no-referrer">' : '<span class="logo-m">' + esc(nama.charAt(0).toUpperCase()) + '</span>', teks = u && s.LOGO_APP_NAMA === 'TIDAK' ? '' : ' <span class="logo-teks">' + esc(nama) + '</span>';
+  box.innerHTML = '<div class="gelap"><span class="logo">' + tanda + teks + '</span></div><div class="terang"><span class="logo">' + tanda + teks + '</span></div>';
+}
+
+/* ---------- Musik latar ---------- */
+var NADA_INFO = { TENANG: ['Tenang', 'Pad ambient lembut berganti akor — cocok untuk agensi & jasa profesional.'], CERIA: ['Ceria', 'Arpeggio ringan bertempo sedang — kesan ramah & energik.'], FOKUS: ['Fokus', 'Drone hangat dengan detak pelan — kesan premium & tenang.'] };
+function panelMusik(n) {
+  var nada = n.MUSIK_NADA || 'TENANG';
+  return '<div class="grid g-1-1" style="align-items:start"><section class="card"><form class="stack" data-form-musik><div class="flex antara wr"><div><h3>Musik latar landing page</h3><p class="muted" style="font-size:13px">Tombol ♪ muncul di pojok kiri bawah landing & halaman pendaftaran. Pengunjung selalu bisa mematikannya; pilihannya diingat.</p></div>' + saklarHtml('MUSIK_AKTIF', 'Aktif', n.MUSIK_AKTIF === 'YA') + '</div>' +
+    '<div class="field"><label>Sumber musik</label>' + segHtml('MUSIK_SUMBER', [['NADA', 'Nada bawaan (0 KB)', 'sparkles'], ['BERKAS', 'Musik sendiri (MP3)', 'music']], n.MUSIK_SUMBER || 'NADA') + '</div>' +
+    '<div class="stack" data-musik-blok="NADA"><input type="hidden" name="MUSIK_NADA" value="' + esc(nada) + '">' + Object.keys(NADA_INFO).map(function (k) { return '<div class="cl-item' + (k === nada ? ' on' : '') + '" data-pilih-nada="' + k + '" style="cursor:pointer;' + (k === nada ? 'border-color:var(--lime-primary)' : '') + '"><span class="ikon-bulat">' + ic('music') + '</span><div class="grow"><b>' + NADA_INFO[k][0] + '</b><div class="muted" style="font-size:12.5px">' + NADA_INFO[k][1] + '</div></div><button type="button" class="btn btn-line btn-xs" data-dengar-nada="' + k + '">' + ic('play', 'sm') + ' Dengar</button></div>'; }).join('') +
+    '<p class="muted" style="font-size:12.5px">Nada bawaan dibangkitkan langsung oleh browser (Web Audio) — tidak ada berkas yang diunduh, jadi landing tetap ringan.</p></div>' +
+    '<div class="stack" data-musik-blok="BERKAS">' + UI.bidang({ k: 'MUSIK_URL', label: 'URL berkas musik (MP3 / M4A / OGG, https)', tipe: 'url', ph: 'https://…/musik.mp3' }, n.MUSIK_URL) +
+    '<div class="flex wr"><label class="btn btn-line btn-sm">' + ic('upload') + ' Unggah MP3 ke Drive<input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,.mp3,.m4a,.ogg" hidden data-unggah-musik></label><button type="button" class="btn btn-line btn-sm" data-dengar-berkas>' + ic('play', 'sm') + ' Dengar</button></div>' + panduanUkuran('musik') +
+    '<p class="muted" style="font-size:12.5px">Paling cepat: taruh berkas di repositori frontend (mis. <code class="mono">audio/musik.mp3</code>) lalu isi URL GitHub Pages-nya. Pastikan Anda punya hak memakai musik tersebut.</p></div>' +
+    rentangHtml('MUSIK_VOLUME', 'Volume', n.MUSIK_VOLUME || 30, 0, 100, '%') +
+    saklarHtml('MUSIK_OTOMATIS', 'Mulai otomatis saat pengunjung pertama kali menyentuh/klik halaman', n.MUSIK_OTOMATIS !== 'TIDAK') +
+    '<p class="muted" style="font-size:12.5px">Browser melarang suara diputar sebelum pengunjung berinteraksi, jadi musik baru mulai setelah sentuhan/klik pertama (atau tombol ♪).</p>' +
+    '<div class="flex wr"><button class="btn btn-lime" type="submit">' + ic('check') + ' Simpan musik</button><button class="btn btn-line btn-sm" type="button" data-henti-pratinjau>' + ic('pause', 'sm') + ' Hentikan pratinjau</button></div></form></section>' +
+    '<section class="card stack"><h3>Tips agar tetap ringan</h3><ul class="stack muted" style="font-size:13.5px;padding-left:18px"><li>Nada bawaan = 0 KB unduhan dan hemat baterai.</li><li>MP3 baru diunduh setelah pengunjung memutar musik, tidak memperlambat pembukaan halaman.</li><li>Volume 20–35% terasa nyaman sebagai latar.</li><li>Musik otomatis berhenti saat pengunjung masuk portal/dashboard atau menutup tab.</li></ul></section></div>';
+}
+function sesuaikanMusik() {
+  var f = $('[data-form-musik]'); if (!f) return;
+  var sumber = $('[name=MUSIK_SUMBER]', f).value;
+  $$('[data-musik-blok]', f).forEach(function (b) { b.hidden = b.dataset.musikBlok !== sumber; });
+}
+function pratinjauMusik(o) {
+  var f = $('[data-form-musik]'); if (!f) return;
+  var s = Object.assign(bacaSet(f), { MUSIK_AKTIF: 'YA' }, o || {});
+  if (s.MUSIK_SUMBER === 'BERKAS' && !urlAman(s.MUSIK_URL)) { UI.toast('Isi URL https berkas musik atau unggah MP3 dulu.', 'warn'); return; }
+  Musik.pratinjauAktif = true; Musik.mulai(s); UI.toast('Memutar pratinjau ' + (s.MUSIK_SUMBER === 'BERKAS' ? 'berkas musik' : 'nada ' + NADA_INFO[s.MUSIK_NADA][0]) + '…');
+}
+
 document.addEventListener('click', function (e) {
   var t = e.target.closest('[data-tab-konten]'); if (t) { hst('konten').tab = t.dataset.tabKonten; Router.renderUlang(true); return; }
+  var sg = e.target.closest('[data-seg-set] [data-v]'); if (sg) {
+    var wadah = sg.closest('[data-seg-set]'), inp = wadah.nextElementSibling; $$('[data-v]', wadah).forEach(function (x) { x.classList.toggle('on', x === sg); }); inp.value = sg.dataset.v;
+    if (wadah.closest('[data-form-hero]')) pratinjauHero(); if (wadah.closest('[data-form-logo-klien]')) pratinjauLogoKlien(); if (wadah.closest('[data-form-musik]')) sesuaikanMusik(); return;
+  }
+  var gs = e.target.closest('[data-geser-hero]'); if (gs) { var p = gs.dataset.geserHero.split(':').map(Number), g = gambarHero(), j = p[0] + p[1]; if (j >= 0 && j < g.length) { var tmp = g[p[0]]; g[p[0]] = g[j]; g[j] = tmp; aturGambarHero(g); } return; }
+  var hh = e.target.closest('[data-hapus-hero]'); if (hh) { var g2 = gambarHero(); g2.splice(Number(hh.dataset.hapusHero), 1); aturGambarHero(g2); return; }
+  if (e.target.closest('[data-url-hero]')) { UI.konfirmasi('Tempel URL foto (https) — mis. tautan gambar dari Drive/website Anda:', { ok: 'Tambah', alasan: 'https://…' }).then(function (u) { if (!u) return; if (!urlAman(u)) { UI.toast('URL harus diawali https:// dan tanpa spasi.', 'bad'); return; } var g3 = gambarHero(); if (g3.length >= 8) { UI.toast('Maksimal 8 foto.', 'bad'); return; } g3.push(u.trim()); aturGambarHero(g3); }); return; }
+  if (e.target.closest('[data-hero-bawaan]')) { var f = $('[data-form-hero]'); $('[name=HERO_WARNA_1]', f).value = '#00150C'; $('[name=HERO_WARNA_2]', f).value = '#012114'; $$('input[type=range]', f).forEach(function (r) { if (r.name === 'HERO_ARAH') r.value = 135; if (r.name === 'HERO_OPACITY') r.value = 78; r.dispatchEvent(new Event('input', { bubbles: true })); }); $$('[data-kode-warna]', f).forEach(function (c) { c.textContent = $('[name=' + c.dataset.kodeWarna + ']', f).value; }); pratinjauHero(); return; }
+  if (e.target.closest('[data-hapus-logo-app]')) { $('[name=LOGO_APP]').value = ''; pratinjauBrand(); return; }
+  var pn = e.target.closest('[data-pilih-nada]'); if (pn && !e.target.closest('[data-dengar-nada]')) { $('[name=MUSIK_NADA]').value = pn.dataset.pilihNada; $$('[data-pilih-nada]').forEach(function (x) { var on = x === pn; x.classList.toggle('on', on); x.style.borderColor = on ? 'var(--lime-primary)' : ''; }); return; }
+  var dn = e.target.closest('[data-dengar-nada]'); if (dn) { pratinjauMusik({ MUSIK_SUMBER: 'NADA', MUSIK_NADA: dn.dataset.dengarNada }); return; }
+  if (e.target.closest('[data-dengar-berkas]')) { pratinjauMusik({ MUSIK_SUMBER: 'BERKAS' }); return; }
+  if (e.target.closest('[data-henti-pratinjau]')) { Musik.pratinjauAktif = false; Musik.henti(); return; }
   var b = e.target.closest('[data-konten-baru]'), u = e.target.closest('[data-konten-ubah]'), x = e.target.closest('[data-konten-hapus]'), tab = hst('konten').tab;
-  if (x) UI.konfirmasi('Hapus item ini dari landing page?', { ok: 'Hapus', bahaya: true }).then(function (y) { if (y) T('konten.hapus', { tabel: tab, id: x.dataset.kontenHapus }).then(function () { UI.toast('Dihapus.'); Router.muatUlang(); }).catch(UI.galat); });
+  if (x) UI.konfirmasi('Hapus item ini dari landing page?', { ok: 'Hapus', bahaya: true }).then(function (y) { if (y) T('konten.hapus', { tabel: tab, id: x.dataset.kontenHapus }).then(function () { UI.toast('Dihapus.'); try { localStorage.removeItem('df_landing_v1'); } catch (er) { } Router.muatUlang(); }).catch(UI.galat); });
   if (!b && !u) return;
   var r = u ? (Router.ctx.el.rows || []).filter(function (z) { return z.id === u.dataset.kontenUbah; })[0] : { tayang: 'YA', rating: 5 };
-  var m = UI.modal({ judul: (u ? 'Ubah ' : 'Tambah ') + tab, isi: '<form>' + UI.form(KONTEN_FORM[tab], Object.assign({}, r, { tayang: r.tayang !== 'TIDAK' })) + (tab === 'Portofolio' ? '<label class="btn btn-line btn-sm mt16">' + ic('upload') + ' Unggah gambar ke Drive<input type="file" accept="image/*" hidden data-unggah-gambar></label>' : '') + '</form>',
+  var unggahLabel = tab === 'Portofolio' ? 'Unggah gambar ke Drive' : 'Unggah logo (PNG transparan)';
+  var m = UI.modal({ judul: (u ? 'Ubah ' : 'Tambah ') + (tab === 'Logo_Klien' ? 'logo klien' : tab), isi: '<form>' + UI.form(KONTEN_FORM[tab], Object.assign({}, r, { tayang: r.tayang !== 'TIDAK' })) + (tab === 'Portofolio' || tab === 'Logo_Klien' ? '<div class="flex wr mt16"><label class="btn btn-line btn-sm">' + ic('upload') + ' ' + unggahLabel + '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-unggah-gambar></label>' + (tab === 'Logo_Klien' ? '<span data-pratinjau-logo-kl>' + (urlAman(r.logo) ? '<img src="' + esc(urlAman(r.logo)) + '" alt="" style="height:40px;max-width:160px;object-fit:contain" referrerpolicy="no-referrer">' : '') + '</span>' : '') + '</div><div class="mt16">' + panduanUkuran(tab === 'Portofolio' ? 'porto' : 'logoKlien') + '</div>' : '') + '</form>',
     kaki: '<button class="btn btn-line btn-sm" data-tutup>Batal</button><button class="btn btn-lime btn-sm" data-simpan>Simpan</button>' });
-  var g = $('[data-unggah-gambar]', m.el); if (g) g.onchange = function (ev) { var f = ev.target.files[0]; if (!f) return; siapkanBerkas(f, 3 * 1024 * 1024).then(function (fl) { return T('konten.gambar', { b64: fl.b64, mime: fl.mime, nama: fl.nama }); }).then(function (res) { var i = $('[name=gambar]', m.el); i.value = (i.value ? i.value + ',' : '') + res.url; UI.toast('Gambar diunggah.'); }).catch(UI.galat); };
+  var g = $('[data-unggah-gambar]', m.el); if (g) g.onchange = function (ev) {
+    var fl = ev.target.files[0]; if (!fl) return; UI.toast('Mengunggah…', 'warn');
+    unggahGambar(fl, tab === 'Portofolio' ? 'porto' : 'logoKlien').then(function (url) {
+      if (tab === 'Portofolio') { var i = $('[name=gambar]', m.el); i.value = (i.value ? i.value + ',' : '') + url; }
+      else { $('[name=logo]', m.el).value = url; $('[data-pratinjau-logo-kl]', m.el).innerHTML = '<img src="' + esc(url) + '" alt="" style="height:40px;max-width:160px;object-fit:contain" referrerpolicy="no-referrer">'; }
+      UI.toast('Gambar diunggah.');
+    }).catch(UI.galat);
+  };
   $('[data-simpan]', m.el).onclick = function (ev) { var d = UI.bacaForm($('form', m.el)); UI.sibuk(ev.currentTarget, T('konten.simpan', { tabel: tab, id: u ? r.id : '', data: d }).then(function () { m.tutup(); UI.toast('Konten disimpan. Landing diperbarui.'); try { localStorage.removeItem('df_landing_v1'); } catch (er) { } Router.muatUlang(); }).catch(UI.galat)); };
 });
+document.addEventListener('input', function (e) {
+  var r = e.target.closest && e.target.closest('.rentang input[type=range]'); if (r) { var o = r.nextElementSibling; o.textContent = r.value + (o.textContent.replace(/^[\d.]+/, '') || ''); }
+  var c = e.target.closest && e.target.closest('input[type=color]'); if (c) { var k = $('[data-kode-warna="' + c.name + '"]'); if (k) k.textContent = c.value; }
+  if (e.target.closest && e.target.closest('[data-form-hero]')) pratinjauHero();
+  if (e.target.closest && e.target.closest('[data-form-logo-klien]')) pratinjauLogoKlien();
+  if (e.target.closest && e.target.closest('[data-form-brand]')) pratinjauBrand();
+  if (e.target.name === 'MUSIK_VOLUME' && Musik.pratinjauAktif) Musik.setVolume(Number(e.target.value) / 100);
+});
+document.addEventListener('change', function (e) {
+  var uh = e.target.closest('[data-unggah-hero]');
+  if (uh) {
+    var files = Array.prototype.slice.call(uh.files || []), g = gambarHero(); if (!files.length) return;
+    if (g.length + files.length > 8) { UI.toast('Maksimal 8 foto hero.', 'bad'); return; }
+    var lbl = uh.closest('label'); lbl.classList.add('sibuk');
+    files.reduce(function (p, f, i) { return p.then(function () { UI.toast('Mengunggah foto ' + (i + 1) + '/' + files.length + '…', 'warn'); return unggahGambar(f, 'hero').then(function (u) { g.push(u); aturGambarHero(g); }); }); }, Promise.resolve())
+      .then(function () { UI.toast(files.length + ' foto diunggah. Klik Simpan hero.'); }).catch(UI.galat).then(function () { lbl.classList.remove('sibuk'); });
+    return;
+  }
+  var ul = e.target.closest('[data-unggah-logo-app]'); if (ul && ul.files[0]) { UI.toast('Mengunggah logo…', 'warn'); unggahGambar(ul.files[0], 'logoApp').then(function (u) { $('[name=LOGO_APP]').value = u; pratinjauBrand(); UI.toast('Logo siap — klik Simpan logo & nama.'); }).catch(UI.galat); return; }
+  var um = e.target.closest('[data-unggah-musik]'); if (um && um.files[0]) {
+    var fm = um.files[0]; if (fm.size > 8 * 1024 * 1024) { UI.toast('Musik maksimal 8 MB. Kompres ke MP3 128 kbps dulu.', 'bad'); return; }
+    UI.toast('Mengunggah ' + fm.name + ' (' + ukuranB(fm.size) + ')…', 'warn');
+    bacaB64(fm).then(function (b64) { return T('konten.audio', { b64: b64, mime: fm.type || 'audio/mpeg', nama: fm.name.replace(/\.\w+$/, '') }); }).then(function (r) { $('[name=MUSIK_URL]').value = r.url; UI.toast('Musik diunggah. Klik Simpan musik.'); }).catch(UI.galat);
+    return;
+  }
+  if (e.target.closest('[data-form-logo-klien], [data-form-hero], [data-form-brand]') && e.target.type === 'checkbox') { pratinjauLogoKlien(); pratinjauHero(); pratinjauBrand(); }
+});
 document.addEventListener('submit', function (e) {
-  var f = e.target.closest('[data-form-set]'); if (!f) return; e.preventDefault();
-  UI.sibuk($('button[type=submit]', f), T('set.simpan', { nilai: UI.bacaForm(f) }).then(function (r) { UI.toast('Pengaturan disimpan.'); try { localStorage.removeItem('df_landing_v1'); } catch (er) { } Router.muatUlang(); }).catch(UI.galat));
+  var f = e.target.closest('[data-form-set]'); if (f) { e.preventDefault(); UI.sibuk($('button[type=submit]', f), T('set.simpan', { nilai: UI.bacaForm(f) }).then(function () { UI.toast('Pengaturan disimpan.'); try { localStorage.removeItem('df_landing_v1'); } catch (er) { } Router.muatUlang(); }).catch(UI.galat)); return; }
+  var fs = e.target.closest('[data-form-hero], [data-form-logo-klien], [data-form-brand], [data-form-musik]'); if (!fs) return; e.preventDefault();
+  var nilai = bacaSet(fs);
+  if (fs.matches('[data-form-hero]') && (nilai.HERO_MODE === 'GAMBAR' || nilai.HERO_MODE === 'SLIDE') && !gambarHero().length) { UI.toast('Unggah minimal satu foto untuk mode ' + (nilai.HERO_MODE === 'GAMBAR' ? 'Satu foto' : 'Slideshow') + '.', 'bad'); return; }
+  if (fs.matches('[data-form-hero]') && nilai.HERO_MODE === 'VIDEO' && !ytId(nilai.HERO_VIDEO)) { UI.toast('Isi URL YouTube yang valid untuk mode Video.', 'bad'); return; }
+  if (fs.matches('[data-form-musik]') && nilai.MUSIK_SUMBER === 'BERKAS' && !urlAman(nilai.MUSIK_URL)) { UI.toast('Isi URL https berkas musik atau unggah MP3.', 'bad'); return; }
+  simpanSet($('button[type=submit]', fs), nilai);
 });
 
 /* ================================ LAPORAN ================================ */
@@ -342,3 +517,45 @@ function jalankanMigrasi(f, nyata) {
   };
   if (nyata) UI.konfirmasi('Jalankan impor sungguhan? Data baru akan ditulis ke database app ini (app lama tidak diubah).', { ok: 'Jalankan impor' }).then(function (y) { if (y) jalan(); }); else jalan();
 }
+
+/* ================================ PENGGUNA & TIM (v1.1, khusus Super Admin) ================================ */
+Router.daftar('admin/pengguna', {
+  judul: 'Pengguna & Tim', kerangka: 'tabel',
+  muat: function () { return [['pengguna.list', {}]]; },
+  render: function (ctx) {
+    return Q('pengguna.list', {}).then(function (d) {
+      if (ctx.basi()) return;
+      var aktif = d.tim.filter(function (t) { return t.status === 'AKTIF'; }).length;
+      ctx.el.innerHTML = kepalaAdmin('user-cog', 'Pengguna', 'Pengguna & Tim', '<button class="btn btn-lime btn-sm" data-tim-baru>' + ic('user-plus') + ' Tambah Anggota Tim</button>') +
+        '<div class="grid g-2-1" style="align-items:start"><div>' +
+        '<div class="g3 mb16">' + [['Anggota tim', d.tim.length, 'users-round'], ['Aktif', aktif, 'user-check'], ['Super Admin', d.superAdmin.length, 'shield-check']].map(function (k) { return '<div class="kpi"><span class="eyebrow">' + k[0] + '</span><div class="angka">' + k[1] + '</div><span class="ikon-bulat">' + ic(k[2]) + '</span></div>'; }).join('') + '</div>' +
+        UI.tabel([{ label: 'Anggota', f: function (t) { return '<div class="flex">' + avatar(t.nama) + '<div><b>' + esc(t.nama) + '</b><div class="kecil" style="overflow-wrap:anywhere">' + esc(t.email) + (t.no_hp ? ' · ' + esc(t.no_hp) : '') + '</div></div></div>'; } },
+          { label: 'Peran', f: function () { return '<span class="badge b-mint">tim</span>'; } },
+          { label: 'Status', f: function (t) { return t.status === 'AKTIF' ? '<span class="badge b-hijau">aktif</span>' : '<span class="badge b-abu">nonaktif</span>'; } },
+          { label: 'Terakhir masuk', f: function (t) { return '<span class="kecil">' + (t.terakhir ? relatif(t.terakhir) : 'belum pernah') + (t.sesi ? ' · ' + t.sesi + ' sesi aktif' : '') + '</span>'; } },
+          { label: '', kelas: 'aksi', f: function (t) { return '<button class="btn btn-line btn-xs" data-tim-ubah="' + esc(t.id) + '" title="Ubah">' + ic('pencil') + '</button> <button class="btn btn-line btn-xs" data-tim-status="' + esc(t.id) + '" data-ke="' + (t.status === 'AKTIF' ? 'NONAKTIF' : 'AKTIF') + '" title="' + (t.status === 'AKTIF' ? 'Nonaktifkan' : 'Aktifkan') + '">' + ic(t.status === 'AKTIF' ? 'user-x' : 'user-check') + '</button> <button class="btn btn-line btn-xs" data-tim-hapus="' + esc(t.id) + '" title="Hapus">' + ic('trash-2') + '</button>'; } }],
+          d.tim, { kosong: 'Belum ada anggota tim', kosongSub: 'Tambahkan staf yang membantu mengelola klien, proyek, dan tagihan.', kunci: 'id' }) + '</div>' +
+        '<aside class="stack"><section class="card"><h3>Hak akses Tim</h3><ul class="stack mt16" style="list-style:none;padding:0;font-size:13.5px">' +
+        [['circle-check', 'Ringkasan, Klien, Proyek & Kanban, Invoice & verifikasi bukti, Release Vault, Instalasi', 1], ['circle-check', 'Lead & CRM, Blast (kirim), Konten Landing, Laporan & unduh', 1],
+          ['circle-x', 'Pengaturan (umum, rekening, template invoice, AI, migrasi, sistem)', 0], ['circle-x', 'Keamanan: email admin, Client ID Google, sandi darurat, token WhatsApp', 0], ['circle-x', 'Menu Pengguna & Tim', 0]]
+          .map(function (x) { return '<li class="flex atas">' + ic(x[0], x[2] ? 'hijau' : 'galat') + '<span>' + x[1] + '</span></li>'; }).join('') + '</ul>' +
+        '<p class="muted mt16" style="font-size:12.5px">Batasan diperiksa di server, bukan hanya disembunyikan dari menu. Tim masuk lewat <b>Masuk Portal</b> dengan email masing-masing (kode 6 digit / Google), tanpa kata sandi.</p></section>' +
+        '<section class="card"><h3>Super Admin</h3><div class="stack mt16">' + d.superAdmin.map(function (e) { return '<div class="flex" style="font-size:13.5px">' + ic('shield-check', 'hijau') + '<span style="overflow-wrap:anywhere">' + esc(e) + '</span></div>'; }).join('') + '</div><a class="btn btn-teks btn-sm mt16" href="#/admin/pengaturan?tab=keamanan">Atur di Keamanan ' + ic('arrow-right') + '</a></section></aside></div>';
+      ctx.el.tim = d.tim;
+    });
+  }
+});
+function formTim(t) {
+  t = t || {};
+  var m = UI.modal({ judul: t.id ? 'Ubah anggota tim' : 'Tambah anggota tim', isi: '<form class="stack">' + UI.bidang({ k: 'nama', label: 'Nama lengkap', wajib: true }, t.nama) + UI.bidang({ k: 'email', label: 'Email (untuk masuk)', tipe: 'email', wajib: true, ph: 'nama@studio.id' }, t.email) +
+    UI.bidang({ k: 'no_hp', label: 'Nomor WhatsApp (opsional)', tipe: 'hp' }, String(t.no_hp || '').replace(/^\+62/, '0')) + UI.bidang({ k: 'catatan', label: 'Catatan (mis. bagian keuangan)' }, t.catatan) +
+    (t.id ? '' : UI.bidang({ k: 'undang', label: 'Kirim email undangan berisi tautan masuk', tipe: 'cek' }, true)) + '</form>',
+    kaki: '<button class="btn btn-line btn-sm" data-tutup>Batal</button><button class="btn btn-lime btn-sm" data-simpan>' + ic('check') + ' Simpan</button>' });
+  $('[data-simpan]', m.el).onclick = function (e) { var f = $('form', m.el), d = UI.bacaForm(f); if (t.id) d.id = t.id; UI.tandaiGalat(f); UI.sibuk(e.currentTarget, T('pengguna.simpan', d).then(function (r) { m.tutup(); UI.toast(r && r.undangan ? 'Anggota tim ditambahkan & undangan terkirim.' : 'Tersimpan.'); Router.muatUlang(); }).catch(function (er) { UI.tandaiGalat(f, er); UI.galat(er); })); };
+}
+document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-tim-baru]')) { formTim(); return; }
+  var u = e.target.closest('[data-tim-ubah]'); if (u) { formTim((Router.ctx.el.tim || []).filter(function (t) { return t.id === u.dataset.timUbah; })[0]); return; }
+  var s = e.target.closest('[data-tim-status]'); if (s) { var non = s.dataset.ke === 'NONAKTIF'; UI.konfirmasi(non ? 'Nonaktifkan akun ini? Semua sesinya langsung diakhiri dan ia tidak bisa masuk sampai diaktifkan lagi.' : 'Aktifkan kembali akun ini?', { ok: non ? 'Nonaktifkan' : 'Aktifkan', bahaya: non }).then(function (y) { if (y) T('pengguna.status', { id: s.dataset.timStatus, status: s.dataset.ke }).then(function (r) { UI.toast(r && r.sesiDicabut ? 'Dinonaktifkan · ' + r.sesiDicabut + ' sesi diakhiri.' : 'Status diperbarui.'); Router.muatUlang(); }).catch(UI.galat); }); return; }
+  var h = e.target.closest('[data-tim-hapus]'); if (h) UI.konfirmasi('Hapus akun tim ini secara permanen? Riwayat aktivitasnya di log tetap tersimpan.', { ok: 'Hapus', bahaya: true }).then(function (y) { if (y) T('pengguna.hapus', { id: h.dataset.timHapus }).then(function () { UI.toast('Akun tim dihapus.'); Router.muatUlang(); }).catch(UI.galat); });
+});

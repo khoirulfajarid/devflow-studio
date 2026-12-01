@@ -17,7 +17,7 @@ function stepperHtml(proyek, riwayat) {
 }
 function pilihProyekHtml() {
   var ps = (Sesi.boot || {}).proyek || []; if (ps.length < 2) return '';
-  return '<div class="flex wr mb16">' + ps.map(function (p) { return '<button class="chip' + (p.id === pidAktif() ? ' on' : '') + '" data-pid="' + esc(p.id) + '">' + esc(p.nama) + ' <b>' + p.persen + '%</b></button>'; }).join('') + '</div>';
+  return '<div class="flex wr mb16">' + ps.map(function (p) { return '<button class="chip' + (p.id === pidAktif() ? ' on' : '') + '" data-pid="' + esc(p.id) + '">' + logoProyek(p.logo, 'kecil') + esc(p.nama) + ' <b>' + p.persen + '%</b></button>'; }).join('') + '</div>';
 }
 document.addEventListener('click', function (e) { var c = e.target.closest('[data-pid]'); if (c) { HST.pid = c.dataset.pid; Router.renderUlang(false); } });
 function kepalaPortal(ikon, judul, sub) { return '<div class="kepala-hal"><span class="ikon-kotak">' + ic(ikon) + '</span><div><div class="remah">Portal klien › <b>' + esc(sub || judul) + '</b></div><h1>' + esc(judul) + '</h1></div></div>'; }
@@ -41,7 +41,7 @@ Router.daftar('portal/beranda', {
       if (ctx.basi()) return;
       var p = d.proyek, inv = d.invoice.filter(function (i) { return i.status === 'UNPAID' || i.status === 'PENDING'; })[0] || d.invoice[0], rl = d.rilis[0], inst = d.instalasi;
       ctx.el.innerHTML = sambut(d) + '<div class="mt24">' + pilihProyekHtml() + '</div>' +
-        '<section class="card pad-lg"><div class="flex antara atas wr"><div class="grow"><div class="flex wr"><span class="badge b-lime">proyek aktif</span><span class="muted mono" style="font-size:12px">ID: ' + esc(p.id) + '</span></div><h2 style="font-size:24px;font-weight:800;margin-top:8px">' + esc(p.nama) + '</h2>' +
+        '<section class="card pad-lg"><div class="flex antara atas wr"><div class="grow"><div class="flex wr"><span class="badge b-lime">proyek aktif</span><span class="muted mono" style="font-size:12px">ID: ' + esc(p.id) + '</span></div><div class="flex" style="margin-top:8px">' + logoProyek(p.logo, 'besar') + '<h2 style="font-size:24px;font-weight:800">' + esc(p.nama) + '</h2></div>' +
         '<p class="muted mt8" style="font-size:13.5px">' + ic('layers', 'sm hijau') + ' Paket: ' + esc(p.paket || '-') + ' · ' + ic('calendar', 'sm') + ' Target rilis: ' + (p.target ? tgl(p.target) : '-') + '</p></div><div style="text-align:right"><div class="persen-besar">' + p.persen + '<sup>%</sup></div><span class="muted" style="font-size:12.5px">Penyelesaian rekayasa</span></div></div>' +
         '<div class="bar-progres mt16"><i style="width:' + p.persen + '%"></i></div><div class="flex antara mt24 mb16"><b>Lintasan milestone rekayasa</b><span class="hijau" style="font-size:12.5px">' + (idxStep(p.tahap) + 1) + ' dari 6 fase aktif</span></div>' + stepperHtml(p, d.riwayat) + '</section>' +
         '<div class="grid g-1-1 mt24" style="align-items:start"><div class="stack lg">' + kartuInvoice(inv) + kartuRilis(rl, d.unduhFinal) + '</div><div class="stack lg">' +
@@ -55,13 +55,17 @@ Router.daftar('portal/beranda', {
 });
 function kartuInvoice(inv) {
   if (!inv) return '<section class="card">' + UI.kosong('Belum ada tagihan', 'Invoice akan muncul di sini saat diterbitkan.', 'receipt') + '</section>';
-  var bisaUnggah = inv.status === 'UNPAID' || inv.status === 'PENDING';
-  return '<section class="card"><div class="flex antara wr"><div class="flex"><span class="ikon-bulat">' + ic('receipt') + '</span><div><div class="flex wr"><h3 class="mono" style="font-size:16px">' + esc(inv.no) + '</h3>' + badge(inv.status) + '</div><span class="muted" style="font-size:12.5px">Termin ' + esc(inv.termin) + ' · ' + esc(inv.deskripsi) + '</span></div></div>' +
-    '<button class="btn btn-teks" data-unduh-inv="' + esc(inv.no) + '">' + ic('download') + ' Unduh PDF</button></div>' +
-    '<div class="g2 mt16"><div style="background:var(--page-bg);border-radius:12px;padding:14px"><span class="muted" style="font-size:12px">Nominal tagihan</span><div style="font-size:24px;font-weight:800">' + rp(inv.nominal) + '</div></div>' +
-    '<div style="background:var(--page-bg);border-radius:12px;padding:14px"><span class="muted" style="font-size:12px">Tenggat waktu</span><div style="font-size:22px;font-weight:800' + (inv.terlambat ? ';color:var(--aksen-galat)' : '') + '">' + tgl(inv.jatuhTempo) + '</div><span class="muted" style="font-size:12px">' + (inv.status === 'PAID' ? 'Lunas ' + tgl(inv.tglBayar) : inv.terlambat ? 'Melewati jatuh tempo' : 'Sisa ' + Math.max(0, Math.ceil((tglObj(inv.jatuhTempo) - Date.now()) / 864e5)) + ' hari') + '</span></div></div>' +
-    (inv.catatan && inv.status === 'UNPAID' ? '<p class="mt8" style="font-size:13px"><b class="galat">' + ic('circle-alert', 'sm') + ' Catatan admin:</b> ' + esc(inv.catatan) + '</p>' : '') +
-    (bisaUnggah ? '<b class="lbl" style="display:block;margin:16px 0 8px">Unggah bukti transfer' + (inv.status === 'PENDING' ? ' (ganti bukti)' : '') + '</b><label class="unggah" data-unggah-inv="' + esc(inv.no) + '"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf">' + ic('cloud-upload', 'lg') + '<div class="mt8"><b>Tarik berkas slip atau klik untuk telusuri</b></div><small class="muted">JPG, PNG, atau PDF (maks 5 MB, gambar dikompres otomatis)</small></label>' : '') + '</section>';
+  var bisaUnggah = inv.status === 'UNPAID' || inv.status === 'PENDING', sisa = Math.ceil((tglObj(inv.jatuhTempo) - Date.now()) / 864e5);
+  var ket = String(inv.deskripsi || '').indexOf('Termin ' + inv.termin) === 0 ? inv.deskripsi : 'Termin ' + inv.termin + (inv.deskripsi ? ' · ' + inv.deskripsi : '');
+  return '<section class="card kartu-inv"><div class="flex antara atas wr"><div class="flex atas" style="min-width:0"><span class="ikon-bulat">' + ic('receipt') + '</span><div style="min-width:0"><div class="flex wr"><h3 class="mono" style="font-size:16px">' + esc(inv.no) + '</h3>' + badge(inv.status) + '</div><span class="muted" style="font-size:12.5px;overflow-wrap:anywhere">' + esc(ket) + '</span></div></div>' +
+    '<button class="btn btn-line btn-sm" data-unduh-inv="' + esc(inv.no) + '">' + ic('download') + ' Unduh PDF</button></div>' +
+    '<div class="bayar-ringkas"><div><span class="muted" style="font-size:12px">Nominal tagihan</span><div class="nilai">' + rp(inv.nominal) + '</div></div>' +
+    '<div><span class="muted" style="font-size:12px">Jatuh tempo</span><div class="nilai"' + (inv.terlambat ? ' style="color:var(--aksen-galat)"' : '') + '>' + tgl(inv.jatuhTempo) + '</div><span class="muted" style="font-size:12px">' + (inv.status === 'PAID' ? 'Lunas ' + tgl(inv.tglBayar) : inv.terlambat ? 'Melewati jatuh tempo' : 'Sisa ' + Math.max(0, sisa) + ' hari') + '</span></div></div>' +
+    (inv.catatan && inv.status === 'UNPAID' ? '<div class="bukti-kotak mt16" style="background:#FBEDEC">' + ic('circle-alert', 'galat') + '<div><b>Bukti sebelumnya ditolak</b><span>' + esc(inv.catatan) + '</span></div></div>' : '') +
+    (inv.status === 'PENDING' ? '<div class="bukti-kotak mt16">' + ic('hourglass', 'hijau') + '<div><b>Bukti transfer sudah diterima</b><span class="muted">' + (inv.tglUnggah ? 'Dikirim ' + tglJam(inv.tglUnggah) + ' · ' : '') + 'menunggu verifikasi admin. Ganti berkas di bawah bila keliru.</span></div></div>' : '') +
+    (bisaUnggah ? '<div class="mt16"><b class="lbl" style="display:block;margin-bottom:8px">' + (inv.status === 'PENDING' ? 'Ganti bukti transfer' : 'Unggah bukti transfer') + '</b>' +
+      '<label class="unggah" data-unggah-inv="' + esc(inv.no) + '"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="ikon-bulat">' + ic('cloud-upload') + '</span>' +
+      '<b>Tarik slip ke sini atau pilih berkas</b><small class="muted">JPG, PNG, WEBP, atau PDF · maks 5 MB · foto dikompres otomatis</small><span class="pil-pilih">Pilih berkas</span></label></div>' : '') + '</section>';
 }
 function kartuRilis(rl, terbuka) {
   if (!rl) return '<section class="card">' + UI.kosong('Release Vault masih kosong', 'Paket ZIP per versi akan tersedia di sini.', 'file-archive') + '</section>';
@@ -88,7 +92,7 @@ document.addEventListener('change', function (e) {
   var lab = e.target.closest('[data-unggah-inv]'); if (!lab || !e.target.files || !e.target.files[0]) return;
   var f = e.target.files[0], no = lab.dataset.unggahInv;
   if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type)) { UI.toast('Format harus JPG, PNG, WEBP, atau PDF.', 'bad'); return; }
-  lab.innerHTML = ic('refresh-cw', 'putar lg') + '<div class="mt8"><b>Mengunggah ' + esc(f.name) + '…</b></div>';
+  lab.classList.add('proses'); lab.innerHTML = '<span class="ikon-bulat">' + ic('refresh-cw', 'putar') + '</span><b>Mengunggah bukti…</b><small class="muted" style="overflow-wrap:anywhere">' + esc(f.name) + ' · ' + ukuranB(f.size) + '</small>';
   siapkanBerkas(f).then(function (b) { return T('invoice.unggahBukti', { no: no, mime: b.mime, b64: b.b64, nama: b.nama }); })
     .then(function (r) { UI.toast(r && r.status ? 'Bukti transfer terkirim. Status: menunggu verifikasi admin.' : 'Terkirim.'); Router.muatUlang(); })
     .catch(function (er) { UI.galat(er); Router.renderUlang(true); });
@@ -113,7 +117,7 @@ Router.daftar('portal/proyek', {
     return Q('proyek.detail', { id: pid }).then(function (d) {
       if (ctx.basi()) return;
       var p = d.proyek, bisaTiket = ['Finalisasi', 'Maintenance'].indexOf(p.tahap) > -1;
-      ctx.el.innerHTML = kepalaPortal('square-kanban', p.nama, 'Proyek') + pilihProyekHtml() +
+      ctx.el.innerHTML = kepalaPortal('square-kanban', p.nama, 'Proyek').replace('<span class="ikon-kotak">' + ic('square-kanban') + '</span>', urlAman(p.logo) ? logoProyek(p.logo, 'besar') : '<span class="ikon-kotak">' + ic('square-kanban') + '</span>') + pilihProyekHtml() +
         '<section class="card"><div class="flex antara wr"><div><span class="eyebrow">Tahap saat ini</span><h3 class="mt8">' + esc(p.tahap) + ' · ' + p.persen + '%</h3></div>' + (p.maintenance ? '<span class="badge b-mint">maintenance ' + esc(p.maintenance.toLowerCase()) + (p.maintBerikut ? ' · ' + tgl(p.maintBerikut) : '') + '</span>' : '') + '</div><div class="mt16">' + stepperHtml(p, d.riwayat) + '</div></section>' +
         '<div class="grid g-1-1 mt24" style="align-items:start"><section class="card"><h3>Timeline proyek</h3><div class="garis-waktu mt16">' + (d.riwayat.length ? d.riwayat.map(function (r) { return '<div class="gw"><span class="bul"></span><div><b>' + esc(r.tahap_baru) + '</b> <span class="muted" style="font-size:12.5px">· ' + tglJam(r.waktu) + '</span>' + (r.catatan ? '<p class="muted" style="font-size:13.5px;margin-top:4px">' + esc(r.catatan) + '</p>' : '') + '</div></div>'; }).join('') : UI.kosong('Belum ada riwayat')) + '</div></section>' +
         '<div class="stack lg"><section class="card"><div class="flex antara"><h3>Revisi diajukan</h3><span class="badge b-abu">' + d.revisi.length + ' revisi</span></div><div class="stack mt16">' + (d.revisi.length ? d.revisi.map(function (r) { return '<div class="cl-item"><span class="ikon-bulat" style="width:28px;height:28px;font-size:12px">#' + r.nomor_revisi + '</span><div class="grow"><b style="font-size:14px">' + esc(r.modul || 'Revisi') + '</b><p class="muted" style="font-size:13px">' + esc(r.deskripsi) + '</p><span class="muted" style="font-size:12px">' + tglJam(r.tgl) + '</span></div>' + badge(r.status) + '</div>'; }).join('') : UI.kosong('Belum ada revisi')) + '</div>' +
