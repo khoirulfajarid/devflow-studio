@@ -2,11 +2,11 @@
    - Aset statis: cache-first + diperbarui di latar (stale-while-revalidate) → buka aplikasi instan.
    - Permintaan API (script.google.com / googleusercontent / googleapis) TIDAK PERNAH di-cache: data selalu dari server.
    - Naikkan VERSI_CACHE setiap kali frontend diperbarui agar HP mengambil berkas baru. */
-var VERSI_CACHE = 'devflow-v1.1.0';
+var VERSI_CACHE = 'devflow-v1.2.0';
 var ASET = [
-  './', './index.html', './manifest.json', './css/app.css?v=1.1.0',
-  './js/config.js?v=1.1.0', './js/ikon.js?v=1.1.0', './js/core.js?v=1.1.0', './js/landing.js?v=1.1.0', './js/landing2.js?v=1.1.0',
-  './js/portal.js?v=1.1.0', './js/admin.js?v=1.1.0', './js/admin2.js?v=1.1.0', './js/ai-setup.js?v=1.1.0',
+  './', './index.html', './manifest.json', './css/app.css?v=1.2.0',
+  './js/config.js?v=1.2.0', './js/ikon.js?v=1.2.0', './js/core.js?v=1.2.0', './js/landing.js?v=1.2.0', './js/landing2.js?v=1.2.0',
+  './js/portal.js?v=1.2.0', './js/admin.js?v=1.2.0', './js/admin2.js?v=1.2.0', './js/admin3.js?v=1.2.0', './js/ai-setup.js?v=1.2.0',
   './img/icon-192.png', './img/icon-512.png', './img/icon-maskable-512.png', './img/apple-touch-icon.png'
 ];
 var TANPA_CACHE = /(script\.google\.com|script\.googleusercontent\.com|googleapis\.com|accounts\.google\.com|drive\.google\.com|youtube)/;

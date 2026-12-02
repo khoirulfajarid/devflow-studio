@@ -195,14 +195,16 @@ Router.daftar('pendaftaran', {
     var d = Landing.data(), s = d.setelan, wa = String(s.WA_KONTAK || '').replace(/\D/g, ''), klien = (d.klien || []).filter(function (k) { return urlAman(k.logo); });
     ctx.el.innerHTML = navPublik('') +
       '<section class="daftar-hero"><div class="wrap"><span class="pil-atas"><span class="titik"></span>Formulir pendaftaran klien</span><h1>' + esc(s.PENDAFTARAN_JUDUL || 'Mulai Proyek Bersama Kami') + '</h1><p class="lead">' + esc(s.PENDAFTARAN_DESKRIPSI || '') + '</p>' +
-      '<ol class="langkah-daftar">' + [['user-plus', 'Isi formulir', '±1 menit, tanpa kata sandi'], ['badge-check', 'Ditinjau tim kami', 'Akun aktif < 2 jam kerja'], ['log-in', 'Masuk portal', 'Pakai kode yang dikirim ke email']]
+      '<ol class="langkah-daftar">' + [['user-plus', 'Isi formulir & brief', '±3 menit, tanpa kata sandi'], ['badge-check', 'Ditinjau tim kami', 'Akun aktif < 2 jam kerja'], ['log-in', 'Masuk portal', 'Pakai kode yang dikirim ke email']]
         .map(function (x, i) { return '<li><span class="no">' + (i + 1) + '</span>' + ic(x[0], 'lime') + '<div><b>' + x[1] + '</b><span>' + x[2] + '</span></div></li>'; }).join('') + '</ol></div></section>' +
       '<section class="sek daftar-isi"><div class="wrap"><div class="daftar-grid">' +
       '<div class="kartu-form" id="form-pendaftaran"><div class="flex mb16"><span class="ikon-bulat lg" style="background:var(--bg-panel-dark);color:var(--lime-light)">' + ic('user-plus') + '</span><div><span class="eyebrow hijau">Data calon klien</span><h2 style="font-size:20px;font-weight:700">Formulir Pendaftaran</h2></div></div>' +
-      '<form class="stack" data-form="daftar" data-sukses="lengkap" novalidate><input class="sr" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<form class="stack" data-form="daftar" data-sukses="lengkap" data-brief="1" novalidate><input class="sr" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      Pendaftaran.kepala(1, 'Data Anda', 'Dipakai untuk akun portal & menghubungi Anda.') +
       UI.bidang({ k: 'nama', label: 'Nama lengkap', wajib: true, ph: 'Misal: Alexander Bramantyo' }) + UI.bidang({ k: 'jabatan', label: 'Jabatan / peran di perusahaan', wajib: true, ph: 'Misal: Owner / Manajer Operasional' }) +
       UI.bidang({ k: 'nama_bisnis', label: 'Nama bisnis / instansi', ph: 'PT / CV / Usaha / Sekolah' }) + UI.bidang({ k: 'no_hp', label: 'Nomor WhatsApp aktif', tipe: 'hp', wajib: true }) +
       UI.bidang({ k: 'email', label: 'Email (dipakai untuk masuk portal)', tipe: 'email', wajib: true, ph: 'nama@perusahaan.co.id' }) +
+      Pendaftaran.formBrief() +                                                                  // v1.2: brief aplikasi + lampiran
       '<div class="info-hijau">' + ic('shield-check') + '<span>Data hanya dipakai untuk layanan proyek Anda. Kami tidak pernah meminta kata sandi email, GitHub, atau akun lain.</span></div>' +
       '<button class="btn btn-lime btn-blok" type="submit">Kirim Pendaftaran ' + ic('arrow-right') + '</button>' +
       '<p class="muted" style="font-size:13px;text-align:center">Sudah punya akun? <a href="#/masuk">Masuk portal</a></p></form></div>' +
@@ -214,7 +216,119 @@ Router.daftar('pendaftaran', {
       d.portofolio.slice(0, 4).map(function (p, i) { var g = urlAman(String(p.gambar || '').split(',')[0]); return '<button type="button" class="pf-mini-it" data-pf="' + i + '">' + (g ? '<img src="' + esc(g) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : mockUi(i)) + '<span><b>' + esc(p.judul) + '</b><small>' + esc(p.kategori || p.badge || '') + '</small></span></button>'; }).join('') + '</div></div>' +
       (wa ? '<a class="card flex" style="text-decoration:none" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent('Halo ' + (s.NAMA_STUDIO || '') + ', saya ingin bertanya sebelum mendaftar.') + '" target="_blank" rel="noopener"><span class="ikon-bulat">' + ic('message-circle') + '</span><div><b>Ada pertanyaan dulu?</b><div class="muted" style="font-size:13px">Chat tim kami via WhatsApp</div></div>' + ic('arrow-up-right', 'muted') + '</a>' : '') +
       '</aside></div></div></section>' + footPublik() + Musik.tombolHtml();
+    if (!ctx.segar) Pendaftaran.reset();
     Landing.segarkan(ctx);
-    ctx.nanti.push(function () { Musik.pasang(); });
+    ctx.nanti.push(function () { Musik.pasang(); Pendaftaran.tampil(); });
   }
+});
+
+/* ================= v1.2 — BRIEF APLIKASI & LAMPIRAN DI HALAMAN PENDAFTARAN =================
+   3 pertanyaan utama (wajib) + detail opsional. Lampiran (logo & contoh data Excel/CSV) diunggah SETELAH
+   pendaftaran tersimpan memakai tiket sekali pakai dari server, satu per satu dengan status per berkas. */
+var Pendaftaran = {
+  berkas: [], tiket: '', MAKS_DATA: 3,
+  EXT_LOGO: /\.(png|jpe?g|webp)$/i, EXT_DATA: /\.(xlsx|xls|csv|ods)$/i,
+  reset: function () { this.berkas = []; this.tiket = ''; },
+  kepala: function (no, judul, sub) { return '<div class="brief-kepala"><span class="no">' + no + '</span><div><b>' + judul + '</b><small>' + sub + '</small></div></div>'; },
+  formBrief: function () {
+    return '<div class="brief-sek">' + Pendaftaran.kepala(2, 'Tentang aplikasi yang ingin dibuat', 'Makin detail jawabannya, makin tepat rancangan & estimasi dari kami.') +
+      UI.bidang({ k: 'nama_aplikasi', label: '1. Apa nama aplikasinya?', wajib: true, ph: 'Misal: KasirKu, SIM Gudang, Absensi Sekolah', bantu: 'Boleh nama sementara.' }) +
+      UI.bidang({ k: 'masalah', label: '2. Masalah apa yang ingin diselesaikan aplikasi ini?', tipe: 'area', wajib: true, ph: 'Ceritakan kondisi sekarang: apa yang masih manual, sering salah, lambat, atau merepotkan. Contoh: stok gudang dicatat di buku sehingga sering selisih; laporan bulanan butuh 3 hari.' }) +
+      '<div class="hitung-huruf" data-hitung="masalah"></div>' +
+      UI.bidang({ k: 'pengguna', label: '3. Siapa saja yang akan menggunakannya?', tipe: 'area', wajib: true, ph: 'Sebutkan peran & perkiraan jumlahnya. Contoh: kasir (3 orang) mencatat penjualan; pemilik melihat laporan; admin gudang mengelola stok.' }) +
+      '<details class="brief-lain"><summary>' + ic('plus', 'sm') + ' Tambah detail lain (opsional)</summary><div class="stack mt8">' +
+      UI.bidang({ k: 'fitur', label: 'Fitur / menu yang dibayangkan', tipe: 'area', ph: 'Misal: input penjualan, cetak struk, stok otomatis berkurang, laporan harian ke WhatsApp.' }) +
+      UI.bidang({ k: 'catatan', label: 'Catatan lain', tipe: 'area', ph: 'Target waktu, perkiraan anggaran, contoh aplikasi yang Anda suka, dll.' }) + '</div></details></div>' +
+      '<div class="brief-sek">' + Pendaftaran.kepala(3, 'Lampiran (opsional, sangat membantu)', 'Logo aplikasi & contoh data yang biasa Anda pakai sehari-hari.') +
+      '<div class="lampiran-pilih"><label class="unggah-kotak">' + ic('image-plus', 'lg') + '<b>Logo aplikasi</b><small>PNG / JPG / WEBP · maks 3 MB</small><input type="file" accept="image/png,image/jpeg,image/webp" hidden data-berkas-logo></label>' +
+      '<label class="unggah-kotak">' + ic('file-spreadsheet', 'lg') + '<b>Contoh data Excel / CSV</b><small>Maks 3 berkas · 5 MB per berkas</small><input type="file" multiple accept=".xlsx,.xls,.csv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden data-berkas-data></label></div>' +
+      '<ul class="berkas-daftar" data-berkas-daftar></ul>' +
+      '<p class="kecil muted flex" style="gap:8px;align-items:flex-start">' + ic('shield-check', 'sm') + '<span>Lampiran disimpan privat dan hanya dibuka tim kami. Boleh memakai data samaran — yang kami butuhkan adalah kolom & formatnya.</span></p></div>';
+  },
+  tampil: function () {
+    var ul = $('[data-berkas-daftar]'); if (!ul) return;
+    ul.innerHTML = Pendaftaran.berkas.map(function (b, i) {
+      var st = { siap: ['', 'Siap dikirim'], antre: ['', 'Menunggu…'], unggah: ['proses', 'Mengunggah…'], ok: ['ok', 'Terkirim'], gagal: ['gagal', b.galat || 'Gagal'] }[b.status] || ['', ''];
+      return '<li class="berkas-it ' + st[0] + '">' + ic(b.jenis === 'logo' ? 'image' : 'file-spreadsheet') + '<span class="grow"><b>' + esc(b.file.name) + '</b><small>' + (b.jenis === 'logo' ? 'Logo · ' : 'Contoh data · ') + ukuranB(b.file.size) + ' · <span data-st>' + esc(st[1]) + '</span></small></span>' +
+        (b.status === 'siap' ? '<button type="button" class="btn btn-teks btn-xs" data-hapus-berkas="' + i + '" aria-label="Hapus ' + esc(b.file.name) + '">' + ic('x', 'sm') + '</button>' : b.status === 'gagal' && Pendaftaran.tiket ? '<button type="button" class="btn btn-line btn-xs" data-ulang-berkas="' + i + '">' + ic('refresh-cw', 'sm') + ' Ulangi</button>' : b.status === 'ok' ? ic('circle-check', 'hijau') : b.status === 'unggah' ? ic('refresh-cw', 'putar') : '') + '</li>';
+    }).join('');
+  },
+  tambah: function (files, jenis) {
+    files = Array.prototype.slice.call(files || []);
+    files.forEach(function (f) {
+      if (jenis === 'logo') {
+        if (!Pendaftaran.EXT_LOGO.test(f.name)) { UI.toast('Logo harus PNG, JPG, atau WEBP.', 'bad'); return; }
+        if (f.size > 15 * 1024 * 1024) { UI.toast('Logo terlalu besar (maks 3 MB).', 'bad'); return; }
+        Pendaftaran.berkas = Pendaftaran.berkas.filter(function (b) { return b.jenis !== 'logo'; });
+        Pendaftaran.berkas.unshift({ jenis: 'logo', file: f, status: 'siap' });
+      } else {
+        if (!Pendaftaran.EXT_DATA.test(f.name)) { UI.toast(f.name + ': hanya Excel (.xlsx/.xls), CSV, atau ODS.', 'bad'); return; }
+        if (f.size > 5 * 1024 * 1024) { UI.toast(f.name + ' lebih dari 5 MB. Kurangi barisnya (cukup contoh ±100 baris).', 'bad'); return; }
+        if (Pendaftaran.berkas.filter(function (b) { return b.jenis === 'data'; }).length >= Pendaftaran.MAKS_DATA) { UI.toast('Maksimal 3 berkas contoh data.', 'bad'); return; }
+        Pendaftaran.berkas.push({ jenis: 'data', file: f, status: 'siap' });
+      }
+    });
+    Pendaftaran.tampil();
+  },
+  /** Siapkan base64: logo > 3 MB dikompres di browser (PNG, lalu JPG bila masih besar). */
+  b64: function (b) {
+    if (b.jenis !== 'logo' || b.file.size <= 3 * 1024 * 1024) return bacaB64(b.file).then(function (x) { return { b64: x, nama: b.file.name }; });
+    return siapkanBerkas(b.file, 3 * 1024 * 1024, { paksaPng: true, lebar: 1200 }).catch(function () { return siapkanBerkas(b.file, 3 * 1024 * 1024, { lebar: 1200 }); });
+  },
+  unggahSatu: function (b) {
+    b.status = 'unggah'; b.galat = ''; Pendaftaran.tampil();
+    return Pendaftaran.b64(b).then(function (x) { return T('publik.lampiran', { tiket: Pendaftaran.tiket, jenis: b.jenis, nama: x.nama, b64: x.b64 }, { batasMs: 180000 }); })
+      .then(function () { b.status = 'ok'; }, function (er) { b.status = 'gagal'; b.galat = er.message; })
+      .then(function () { Pendaftaran.tampil(); Pendaftaran.ringkas(); });
+  },
+  unggahSemua: function () {
+    return Pendaftaran.berkas.reduce(function (janji, b) { return b.status === 'ok' ? janji : janji.then(function () { return Pendaftaran.unggahSatu(b); }); }, Promise.resolve());
+  },
+  ringkas: function () {
+    var el = $('[data-ringkas-lampiran]'); if (!el) return;
+    var ok = Pendaftaran.berkas.filter(function (b) { return b.status === 'ok'; }).length, gagal = Pendaftaran.berkas.filter(function (b) { return b.status === 'gagal'; }).length, n = Pendaftaran.berkas.length;
+    el.innerHTML = !n ? '' : gagal ? '<span class="galat">' + ic('triangle-alert', 'sm') + ' ' + gagal + ' lampiran gagal terkirim — klik <b>Ulangi</b>, atau kirim lewat WhatsApp admin.</span>' :
+      ok === n ? '<span class="hijau">' + ic('circle-check', 'sm') + ' ' + n + ' lampiran terkirim ke tim kami.</span>' : '<span class="muted">' + ic('refresh-cw', 'sm putar') + ' Mengirim lampiran ' + (ok + 1) + ' dari ' + n + '…</span>';
+  },
+  kirim: function (f, btn) {
+    var d = UI.bacaForm(f), fields = {};
+    UI.tandaiGalat(f);
+    [['nama', 'Nama lengkap'], ['jabatan', 'Jabatan'], ['no_hp', 'Nomor WhatsApp'], ['email', 'Email'], ['nama_aplikasi', 'Nama aplikasi'], ['masalah', 'Masalah yang ingin diselesaikan'], ['pengguna', 'Pengguna aplikasi']]
+      .forEach(function (x) { if (!d[x[0]]) fields[x[0]] = x[1] + ' wajib diisi.'; });
+    if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email)) fields.email = 'Format email tidak valid.';
+    if (d.masalah && d.masalah.length < 20) fields.masalah = 'Ceritakan sedikit lebih detail (minimal 20 karakter).';
+    if (Object.keys(fields).length) { var er = new ApiError('VALIDATION', fields[Object.keys(fields)[0]], fields); UI.tandaiGalat(f, er); UI.galat(er); var el = $('[name="' + Object.keys(fields)[0] + '"]', f); if (el) el.focus(); return; }
+    var data = { nama: d.nama, jabatan: d.jabatan, nama_bisnis: d.nama_bisnis, kode_negara: d.kode_negara, no_hp: d.no_hp, email: d.email, _hp: d._hp, perangkat: perangkatId(), dariLink: true,
+      brief: { nama_aplikasi: d.nama_aplikasi, masalah: d.masalah, pengguna: d.pengguna, fitur: d.fitur || '', catatan: d.catatan || '' } };
+    UI.sibuk(btn, T('auth.daftar', data).then(function (r) {
+      Pendaftaran.tiket = r.tiket || '';
+      var wa = String(((Landing.data() || {}).setelan || {}).WA_KONTAK || '').replace(/\D/g, '');
+      f.innerHTML = '<div class="kosong"><span class="ikon-bulat lg">' + ic('circle-check', 'lg') + '</span><b>Pendaftaran diterima!</b><span>Brief <b>' + esc(d.nama_aplikasi) + '</b> sudah kami terima. Akun Anda aktif setelah disetujui admin — kami kabari lewat email / WhatsApp, lalu Anda bisa masuk dengan email ' + esc(d.email) + '.</span></div>' +
+        (Pendaftaran.berkas.length ? '<div class="stack"><b style="font-size:14px">Lampiran</b><ul class="berkas-daftar" data-berkas-daftar></ul><div data-ringkas-lampiran style="font-size:13px"></div>' +
+          (wa ? '<a class="btn btn-teks btn-sm" href="https://wa.me/' + esc(wa) + '?text=' + encodeURIComponent('Halo, saya ' + d.nama + ' (aplikasi ' + d.nama_aplikasi + '). Saya ingin mengirim lampiran pendaftaran.') + '" target="_blank" rel="noopener">' + ic('message-circle') + ' Kirim lampiran lewat WhatsApp</a>' : '') + '</div>' : '') +
+        '<div class="stack"><a class="btn btn-dark btn-blok" href="#/?ke=portofolio">' + ic('eye') + ' Lihat portofolio sambil menunggu</a><a class="btn btn-line btn-blok" href="#/masuk">' + ic('log-in') + ' Ke halaman masuk</a></div>';
+      f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (!Pendaftaran.berkas.length) return;
+      Pendaftaran.berkas.forEach(function (b) { b.status = 'antre'; });
+      Pendaftaran.tampil(); Pendaftaran.ringkas();
+      if (!Pendaftaran.tiket) { Pendaftaran.berkas.forEach(function (b) { b.status = 'gagal'; b.galat = 'Sesi unggah tidak tersedia'; }); Pendaftaran.tampil(); Pendaftaran.ringkas(); return; }
+      return Pendaftaran.unggahSemua();
+    }).catch(function (er) { UI.tandaiGalat(f, er); UI.galat(er); }));
+  }
+};
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t.closest) return;
+  if (t.matches('[data-berkas-logo]')) { Pendaftaran.tambah(t.files, 'logo'); t.value = ''; }
+  if (t.matches('[data-berkas-data]')) { Pendaftaran.tambah(t.files, 'data'); t.value = ''; }
+});
+document.addEventListener('click', function (e) {
+  var h = e.target.closest('[data-hapus-berkas]'); if (h) { Pendaftaran.berkas.splice(Number(h.dataset.hapusBerkas), 1); Pendaftaran.tampil(); return; }
+  var u = e.target.closest('[data-ulang-berkas]'); if (u) { var b = Pendaftaran.berkas[Number(u.dataset.ulangBerkas)]; if (b) Pendaftaran.unggahSatu(b); }
+});
+document.addEventListener('input', function (e) {
+  var f = e.target.closest && e.target.closest('form[data-brief]');
+  if (f && e.target.name) { var er = $('[data-err="' + e.target.name + '"]', f); if (er && er.textContent && e.target.value.trim()) er.textContent = ''; }   // hapus pesan galat begitu diisi
+  if (!e.target.matches || !e.target.matches('[data-brief] [name=masalah]')) return;
+  var n = e.target.value.trim().length, el = $('[data-hitung="masalah"]');
+  if (el) el.innerHTML = n < 20 ? '<span class="muted">' + n + ' karakter · minimal 20</span>' : n < 120 ? '<span class="hijau">' + ic('circle-check', 'sm') + ' Cukup — tambah contoh nyata agar makin jelas</span>' : '<span class="hijau">' + ic('circle-check', 'sm') + ' Detail sekali, terima kasih!</span>';
 });

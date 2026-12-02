@@ -5,7 +5,7 @@
    Tanpa framework & tanpa CDN JS.
    ===================================================================== */
 var CFG = window.CONFIG || {};
-var VERSI = '1.1.0';                                   // versi frontend (dipakai untuk ?v= modul). Tidak lagi dibaca dari config.js agar update cukup timpa berkas selain config.js
+var VERSI = '1.2.0';                                   // versi frontend (dipakai untuk ?v= modul). Tidak lagi dibaca dari config.js agar update cukup timpa berkas selain config.js
 
 /* ------------------------------ utilitas ------------------------------ */
 function $(s, r) { return (r || document).querySelector(s); }
@@ -37,7 +37,7 @@ function bacaB64(file) { return new Promise(function (ok, gagal) { var r = new F
 /** Kompres gambar di browser (maks 1600 px, JPEG 0,82) sebelum diunggah. PDF dikembalikan apa adanya. */
 function siapkanBerkas(file, maks, opsi) {
   maks = maks || 5 * 1024 * 1024; opsi = opsi || {};
-  var lebarMaks = opsi.lebar || 1600, pakaiPng = opsi.png && file.type === 'image/png';   // v1.1: logo tetap PNG (transparan), hero 1920 px
+  var lebarMaks = opsi.lebar || 1600, pakaiPng = (opsi.png && file.type === 'image/png') || opsi.paksaPng;   // v1.1: logo tetap PNG (transparan), hero 1920 px · v1.2: paksaPng (logo/TTD invoice)
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return bacaB64(file).then(function (b) { return { b64: b, mime: file.type, nama: file.name, ukuran: file.size }; });
   return new Promise(function (ok) {
     var img = new Image(), url = URL.createObjectURL(file);
@@ -83,11 +83,11 @@ var Muat = { n: 0, el: null, mulai: function () { this.n++; this.el = this.el ||
 /* ================================ API ================================ */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('publik.landing publik.verifikasi auth.config auth.boot auth.ping auth.sesiSaya proyek.list proyek.detail invoice.list invoice.form rilis.list inst.detail modul.list ' +
+aksiBaca('de.ttd publik.landing publik.verifikasi auth.config auth.boot auth.ping auth.sesiSaya proyek.list proyek.detail invoice.list invoice.form rilis.list inst.detail modul.list ' +
   'klien.list klien.detail lead.list crm.list crm.stats crm.detail lap.ringkasan lap.tabel konten.list set.list notif.config notif.antrean blast.list blast.audiens de.list sistem.status sistem.log');
 /** Aksi yang tidak mengubah data tampilan (kirim notifikasi, uji, ekspor) → tidak membatalkan cache. */
 var NETRAL = {};
-'notif.kuras notif.prosesSekarang wa.perangkat wa.tes email.tes lap.ekspor de.contoh rilis.unduh rilis.sesi rilis.potong invoice.lihatBukti ai.model ai.tulis auth.ping'.split(' ').forEach(function (a) { NETRAL[a] = 1; });
+'notif.kuras notif.prosesSekarang wa.perangkat wa.tes email.tes lap.ekspor de.contoh rilis.unduh rilis.sesi rilis.potong invoice.lihatBukti ai.model ai.tulis auth.ping brief.unduh publik.lampiran'.split(' ').forEach(function (a) { NETRAL[a] = 1; });
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 function apiSiap() { return CFG.GAS_API_URL && !/GANTI|XXXX/.test(CFG.GAS_API_URL); }
@@ -411,7 +411,7 @@ var Router = {
     if (r.modul === 'portal' && Sesi.me && Sesi.me.peran !== 'KLIEN') { location.replace('#/admin/ringkasan'); return; }
     if (r.modul === 'admin' && Sesi.me && Sesi.me.tim && KHUSUS_SUPER_HAL[r.id.split('/')[1]]) { UI.toast('Menu ini khusus Super Admin.', 'warn'); location.replace('#/admin/ringkasan'); return; }
     if ((r.id === 'masuk' || r.id === 'daftar') && Sesi.token && !u.q.ml) { location.replace(Sesi.rumah()); return; }
-    var siap = r.modul === 'admin' ? Promise.all([Modul.butuh('admin'), Modul.butuh('admin2')]) : r.modul ? Modul.butuh(r.modul) : Promise.resolve();
+    var siap = r.modul === 'admin' ? Promise.all([Modul.butuh('admin'), Modul.butuh('admin2'), Modul.butuh('admin3')]) : r.modul ? Modul.butuh(r.modul) : Promise.resolve();
     siap.then(function () {
       if (seq !== self.seq) return;
       var def = Halaman[r.id] || Halaman['404'];
@@ -438,7 +438,7 @@ var Router = {
   segarkanDiam: debounce(function () {
     var a = document.activeElement, w = Shell.wadah();
     if (a && w && w.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { clearTimeout(Router._tundaT); Router._tundaT = setTimeout(function () { Router.segarkanDiam(); }, 1500); return; }   // jangan ganggu yang sedang mengetik
-    if (Router.ctx && Router.ctx.kotor) return;              // v1.1: form sudah diubah pengguna & belum disimpan → jangan ditimpa data latar
+    if (Router.ctx && Router.ctx.kotor) { Router.ctx.tertunda = true; return; }   // v1.1: form diubah & belum disimpan → jangan ditimpa data latar (v1.2: dicatat, disusulkan nanti)
     Router.renderUlang(true);
   }, 120),
   muatUlang: function () { var w = Shell.wadah(); if (w && w.firstChild) w.firstChild.classList.add('memuat-ulang'); return Router.renderUlang(true, true); },

@@ -174,6 +174,7 @@ document.addEventListener('submit', function (e) {
     if (!/^\d{6}$/.test(kode)) { UI.toast('Masukkan 6 digit kode.', 'bad'); return; }
     UI.sibuk(btn, Sesi.masuk('auth.verifikasi', { email: Auth.email, kode: kode }).then(function (r) { Auth.email = ''; selesaiMasuk(r); }).catch(function (er) { UI.galat(er); $$('[data-otp]', f).forEach(function (i) { i.value = ''; }); $('[data-otp="0"]', f).focus(); }));
   }
+  if (jenis === 'daftar' && f.dataset.brief) { e.preventDefault(); Pendaftaran.kirim(f, btn); return; }   // v1.2: halaman pendaftaran (brief + lampiran)
   if (jenis === 'daftar') {
     e.preventDefault(); var d = UI.bacaForm(f); d.perangkat = perangkatId(); UI.tandaiGalat(f);
     UI.sibuk(btn, T('auth.daftar', d).then(function (r) {
@@ -230,7 +231,9 @@ Router.daftar('verifikasi', { judul: 'Verifikasi Invoice', shell: 'publik', rend
   return Q('publik.verifikasi', { kode: kode }).then(function (d) {
     ctx.el.innerHTML = kerangka(!d.sah && !d.no ? '<div class="kosong"><span class="ikon-bulat lg">' + ic('circle-x', 'lg') + '</span><b>Kode tidak ditemukan</b><span>Invoice mungkin tidak asli atau kode salah ketik. Hubungi kami untuk memastikan.</span></div>' :
       '<div class="flex"><span class="ikon-bulat lg">' + ic('badge-check', 'lg') + '</span><div><span class="eyebrow hijau">' + (d.sah ? 'Invoice asli' : 'Invoice dibatalkan') + '</span><h2 style="font-size:20px">' + esc(d.no) + '</h2></div><span style="margin-left:auto">' + badge(d.status) + '</span></div>' +
-      '<div class="stack mt16" style="font-size:14px">' + [['Diterbitkan oleh', d.penerbit], ['Ditagihkan kepada', d.ditagihkan], ['Termin', d.termin], ['Nominal', rp(d.nominal)], ['Terbit', tgl(d.terbit)], ['Jatuh tempo', tgl(d.jatuhTempo)], ['Tanggal lunas', d.tglBayar ? tgl(d.tglBayar) : '-']].map(function (x) { return '<div class="flex antara" style="border-bottom:1px solid #EEF0EE;padding-bottom:8px"><span class="muted">' + x[0] + '</span><b>' + esc(x[1] || '-') + '</b></div>'; }).join('') + '</div>');
+      '<div class="stack mt16" style="font-size:14px">' + [['Diterbitkan oleh', d.penerbit], ['Ditagihkan kepada', d.ditagihkan], ['Termin', d.termin], ['Nominal', rp(d.nominal)], ['Terbit', tgl(d.terbit)], ['Jatuh tempo', tgl(d.jatuhTempo)], ['Tanggal lunas', d.tglBayar ? tgl(d.tglBayar) : '-']].map(function (x) { return '<div class="flex antara" style="border-bottom:1px solid #EEF0EE;padding-bottom:8px"><span class="muted">' + x[0] + '</span><b>' + esc(x[1] || '-') + '</b></div>'; }).join('') + '</div>' +
+      (d.ttd ? '<div class="ttd-verif mt16">' + ic('pen-line', 'lg') + '<div><span class="eyebrow hijau">Ditandatangani secara elektronik</span><b>' + esc(d.ttd.nama) + '</b><span>' + esc([d.ttd.jabatan, d.ttd.kota].filter(Boolean).join(' · ')) + '</span>' +
+        '<small>' + tglJam(d.ttd.waktu) + ' · QR pada invoice mengarah ke halaman ini</small></div></div>' : ''));
   });
 } });
 document.addEventListener('submit', function (e) { var f = e.target.closest('[data-form="cek-kode"]'); if (!f) return; e.preventDefault(); location.hash = '#/verifikasi/' + encodeURIComponent(UI.bacaForm(f).kode.trim()); });
